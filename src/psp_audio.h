@@ -14,10 +14,12 @@
  *  Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
-# ifndef _PSP_AUDIO_H_
-# define _PSP_AUDIO_H_
+#ifndef _PSP_AUDIO_H_
+#define _PSP_AUDIO_H_
 
-  extern void psp_audio_end();
-  extern void psp_audio_init();
+extern void psp_audio_end();
+extern void psp_audio_init();
+extern void psp_audio_pause();
+extern void psp_audio_resume();
 
-# endif
+#endif

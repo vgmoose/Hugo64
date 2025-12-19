@@ -1,0 +1,109 @@
+#
+# HUGO port on PSP 
+#
+TARGET = psphugo
+PSPSDK = $(shell psp-config --pspsdk-path)
+PSPBIN = $(shell psp-config --psp-prefix)/bin
+SDL_CONFIG = $(PSPBIN)/sdl-config
+
+PSP_OBJS = \
+src/Hugo.o \
+src/psp_main.o \
+src/psp_sdl.o \
+src/psp_gu.o \
+src/psp_font.o \
+src/psp_battery.o \
+src/psp_kbd.o \
+src/psp_menu.o \
+src/psp_danzeff.o \
+src/psp_menu_set.o \
+src/psp_menu_help.o \
+src/psp_menu_cheat.o \
+src/psp_menu_list.o \
+src/psp_menu_kbd.o \
+src/psp_menu_joy.o \
+src/psp_editor.o \
+src/psp_irkeyb.o \
+src/psp_fmgr.o \
+src/psp_audio.o \
+src/mp3player.o \
+src/psp_irda.o \
+src/psp_joy.o \
+src/core/psp/osd_psp_cd.o \
+src/core/psp/osd_psp_mix.o \
+src/core/psp/osd_psp_gfx.o \
+src/core/psp/osd_psp_snd.o \
+src/core/psp/osd_psp_machine.o \
+src/core/psp/osd_psp_keyboard.o \
+
+EMU_OBJS= \
+src/core/cd.o \
+src/core/dis.o \
+src/core/edit_ram.o \
+src/core/followop.o \
+src/core/format.o \
+src/core/gfx.o \
+src/core/h6280.o \
+src/core/hard_pce.o \
+src/core/hugo.o \
+src/core/list_rom.o \
+src/core/lsmp3.o \
+src/core/mix.o \
+src/core/optable.o \
+src/core/pce.o \
+src/core/pcecd.o \
+src/core/sound.o \
+src/core/sprite.o \
+src/core/utils.o \
+src/core/hcd.o  \
+src/core/miniunz.o  \
+src/core/unzip.o  \
+src/core/bios.o src/core/cheat.o src/core/debug.o src/core/iniconfig.o src/core/bp.o
+
+OBJS= $(EMU_OBJS) $(PSP_OBJS)
+
+DEFAULT_CFLAGS = $(shell $(SDL_CONFIG) --cflags)
+
+PSP_FW_VERSION=500
+PSPHUGO_VERSION=1.3.1-fw15
+
+MORE_CFLAGS = -Isrc -Isrc/core -Isrc/core/psp \
+ -funroll-loops -ffast-math -fomit-frame-pointer \
+ -fno-strength-reduce -finline-functions \
+ -fsingle-precision-constant \
+ -DPSP -DPSP_AUDIO \
+ -DPSPHUGO_VERSION=\"$(PSPHUGO_VERSION)\" \
+ -DUSE_IRDA_JOY -DUSE_PSP_IRKEYB \
+ -DNO_STDIO_REDIRECT
+
+OPTIM_CFLAGS= -O2
+
+CFLAGS = $(DEFAULT_CFLAGS) $(MORE_CFLAGS)
+
+# Note: Added -lpspctrl -lpspdebug -lpspdisplay -lpspge -lpspnet -lpspnet_apctl to match build-psp.sh success
+LIBS += -lpspirkeyb -lpsppower -lmad -lSDL_image -lSDL -lpng -ljpeg -lpspaudio -lpspgu -lpsphprm -lpspmp3 -lz -lm -lpspdebug -lpspdisplay -lpspge -lpspctrl -lpspnet -lpspnet_apctl
+
+EXTRA_TARGETS   = EBOOT.PBP
+PSP_EBOOT_TITLE = PSPHUGO-v$(PSPHUGO_VERSION)
+PSP_EBOOT_ICON  = src/psphugo.png
+PSP_EBOOT_SND0  = src/psphugo.at3
+PSP_EBOOT_PIC1 = src/psphugo-pic.png
+
+include $(PSPSDK)/lib/build.mak
+
+all: SCEkxploit
+
+.c.o:
+	$(CC) $(CFLAGS) $(OPTIM_CFLAGS) -c -o $@ $<
+
+src/psp_gu.o : src/psp_gu.c
+	$(CC) -c $< $(CFLAGS) -G0 -O0 -o $@
+
+src/core/h6280.o : src/core/h6280.c
+	$(CC) -c $< $(CFLAGS) -O3 -o $@
+
+realclean:
+	/bin/rm -f $(OBJS) EBOOT.PBP PARAM.SFO __SCE__psphugo/EBOOT.PBP %__SCE__psphugo/EBOOT.PBP psphugo.elf
+
+ctags :
+	ctags -R 

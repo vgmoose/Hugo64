@@ -16,9 +16,9 @@
  *  Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
-# ifndef _PSP_MENU_CHEAT_LIST_H_
-# define _PSP_MENU_CHEAT_LIST_H_
+#ifndef _PSP_MENU_CHEAT_LIST_H_
+#define _PSP_MENU_CHEAT_LIST_H_
 
-   extern int psp_menu_cheat_list();
+extern int psp_menu_cheat_list(int cheat_id);
 
-# endif
+#endif

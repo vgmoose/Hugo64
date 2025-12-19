@@ -1,18 +1,133 @@
-# PSP-Hugo
+# Hugo64
+Hugo64 is an N64 homebrew port of a TurboGrafx-16/PC Engine emulator named Hu-Go! (WIP)
 
-Hugo (v1.3.1) is a TurboGrafx-16/PC Engine emulator for the PSP. It runs most games at full speed at 266MHz, sometimes 222MHz and sometimes requiring 300MHz (especially for CD-ROM games). It boasts high compatibility, good performance and good accuracy.
+The code in this repo is a stiching-together of the PSP port of Hugo64 (PSP-Hugo) and the original Hu-Go! linux codebase.
+
+## Building
+To compile:
+
+1. Setup a [libdragon](https://libdragon.dev) dev environment
+2. Place your .pce rom in `./filesystem/target.pce`
+3. Run `make -f Makefile.n64`
+
+If successful, you should have a `hugo64.n64` file in the root directory. This can be booted in [ares](https://ares-emu.net) or on hardware via [SummerCart64](https://summercart64.dev).
+
+**TODO:** Add support for choosing .pce roms from the filesystem.
+
+## Performance
+HuCard ROMs are supported, but CD support is not yet implemented. Most games currently lag due likely due to inefficiencies in the N64 drawing logic. This may be fixable in the future with N64-specific optimizations!
 
 ## Credits
+Hugo64 is licensed under the GPLv2. See each individual credits of the original ports below for more details.
 
-Hu-Go is a multi-platform PC Engine/TurboGrafx-16 emulator. PSP-HUGO is a port of the then-latest HUGO version.
+### PSP-Hugo Credits
+Upstream repo: https://github.com/TheMrIron2/PSP-Hugo
 
 PSP-Hugo was ported by Ludovic Jacomme - zx81.zx81@gmail.com
 
+<details>
+<summary>Original README Thanks</summary>
+
+```
+Hu-Go is a multi-platform PC Engine/TurboGrafx-16 emulator. PSP-HUGO is a port of the then-latest HUGO version.
+
+PSP-Hugo was ported by Ludovic Jacomme - zx81.zx81@gmail.com
 Homepage: http://zx81.zx81.free.fr
 
 IRDA-Joystick: Buzz - http://buzz.computer.free.fr (Source code to IRDA is available in contrib/)
 
-Special thanks to Nicholas C. for "his support and kindness" (as per README.txt).
+Special thanks to Nicholas C. for "his support and kindness" (as per PSP-HUGO README.txt).
+```
+</details>
 
-I do not own any rights to this emulator. However, finding the source to this emulator nowadays isn't immediately clear as it is not on GitHub at all as far as I can tell, so I have taken the liberty of uploading the source to GitHub.
-This almost definitely will *not* build on recent PSP SDKs, and that is something I might fix in a separate branch at another point, but for the sake of preservation this is the original code.
+### Original Hugo Credits
+Upstream repo: https://github.com/rofl0r/hugo
+
+Hu-Go! PC Engine emulator 2.12, fixed for modern linux, updated by Zeograd.
+
+<details>
+<summary>Original README Intro</summary>
+
+```
+Hi everyone, Welcome to the Hu-Go! documentation.
+I (Zeograd) am not really the author of this program. I discovered
+sources of a PC Engine emulator at Bero's Homepage
+(http://www.geocities.co.jp/Playtown/2004/)
+
+Plus improvements at Hmmx's Homepage
+(formerly, http://www.geocities.co.jp/SiliconValley/7052/).
+
+Hmmx made XPCE (for DirectX) but I've been interested in continuing
+their work under DOS and voila, you've got another emulator available
+to burn your keyboard playing all night with great PCE games ;)
+
+This one is free and you've got access to sources as Bero did with his
+work. I'd like people interested in making a good emulator for free to
+contact me to talk about what is missing in Hu-Go!. Don't hesitate
+answering the poll on my webpage or filling the forum you can find there.
+```
+</details>
+
+<details>
+<summary>Original Special thanks</summary>
+
+```
+-- Bacon boy 99 (Ex-Planet Rom webmaster, the former logo,
+    having sent me some Cds and in fact, lots of things)
+-- Ixion for the lots of bugs/improvements he worked on recently
+-- Blake- for the bugs he fixed while doing his pce emu on gp32
+-- ]pit[ for all his help (among all the new logo and banners)
+-- Nyef for all the infos he gave me on CD emulation
+-- Lester Barrows for his help on the linux code (notably, pad support from
+            his work)
+-- Bt Garner (ideas, lots of stuff including hosting my site now, ...)
+-- Ishan (ex Vlendr'it) for the mailing list, tweak mode tests, finding
+    nice code resources on the web and scanline mode
+-- TOZTWO for the nice HTML doc
+-- Tormod Tjaberg for the MP3 length detection code
+-- fixo, cools, sALTY, codemaster, Raoh, MrF, dus, Yuu and all the #emu
+    dudes on IrcNet ;)
+-- ElmerYud coz' he's Hu-Go! publicity manager ^_^
+-- tAGGY for two nice pictures
+-- SirJaguar, Nico, Ded, ZePoulpe, Leto_II, Ziller, Readiosys and guys on
+    #utopiasoft or #nec4ever
+-- Dirk Steven (EAGLE is really very nice)
+-- Dave Shadoff (TGSIM and TGSIMGPP, longs mails and lots of ideas,
+    author of the little rom included, very nice guy)
+-- Marat Fayzullin (BASE SOURCE for 6502)
+-- Bero (Additional SOURCE)
+-- Hmmx (More additional SOURCE)
+-- DJ Delorie (DJGPP, what a great thing!)
+-- Shawn Hargreaves (ALLEGRO is great)
+-- David Michel (MAGIC ENGINE is still the best emu!!!, futhermore he's
+    very friendly and fair-play. Also the Author of the Magic Kit which
+    allow you to create your own PC Engine games)
+-- The info-zip group for making unzipping easy (sometimes ^_^)
+
+-- Zophar domain (www.zophar.net)
+-- Jens Christian Restemeier (DOCS)
+-- Joe LoCicero (DOCS)
+-- David Woodford (DOCS)
+-- Videoman (DOCS)
+-- Charles W Sandmann (CWSDPMI, this program is under GPL license and you
+    can get the source at http://www.delorie.com/djgpp/ )
+-- Markus F.X.J. Oberhumer & Laszlo Molnar (contribution to UPX, an
+    excellent EXE-packer used in this release)
+
+Diverse thanks:
+-- Bouli (www.multimania.com/booemu/
+            arcades.le-village.com/megrom/)
+    for using Hu-Go! for his screenshots ;)
+-- Michael Sheldows (www.homestead.com/sheldows)
+    for trying to port Hu-Go! to a new OS of his own
+-- Mr Iceberg (www.multimania.com/pceaudit)
+    for offering a PCE ROM manager based on FPCEID
+
+      .  ___   ____                _________           ___
+       .|  `|_|   `| ___ ___  __ .|    ____/ _______ .|  `|
+     .:|     _     ||  `|  `|(__)|    (_  `|/   _  `\|____/:.
+...:::||____|:|____||_______/::::\_________/\_______/(____)::::...
+      `-*-- -  -   -    -      -            -              ^cls
+
+```
+</details>

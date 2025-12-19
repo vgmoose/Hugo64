@@ -14,48 +14,52 @@
  *  Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
-# ifndef _PSP_IRDA_JOY_H_
-# define _PSP_IRDA_JOY_H_
+#ifndef _PSP_IRDA_JOY_H_
+#define _PSP_IRDA_JOY_H_
 
-# ifdef __cplusplus
+#ifdef __cplusplus
 extern "C" {
-# endif
+#endif
 
-# define IRDAJOY_TYPE_NONE          0
-# define IRDAJOY_TYPE_JOYSTICK      1
-# define IRDAJOY_TYPE_PADDLE        2
-# define IRDAJOY_TYPE_DUAL_PADDLE   3
-# define IRDAJOY_MAX_TYPE           3
-
+#define IRDAJOY_TYPE_NONE 0
+#define IRDAJOY_TYPE_JOYSTICK 1
+#define IRDAJOY_TYPE_PADDLE 2
+#define IRDAJOY_TYPE_DUAL_PADDLE 3
+#define IRDAJOY_MAX_TYPE 3
 
 #include <psptypes.h>
 
-  typedef struct irda_joy_t {
-     u16 paddleA;
-     u16 paddleB;
-      u8 atariJ;
+/* Forward declarations */
+typedef struct SceCtrlData SceCtrlData;
 
-  } irda_joy_t;
+typedef struct irda_joy_t {
+  u16 paddleA;
+  u16 paddleB;
+  u8 atariJ;
+} irda_joy_t;
 
-# define JOY_ATARI_UP_MASK 0x10
-# define JOY_ATARI_DOWN_MASK 0x08
-# define JOY_ATARI_LEFT_MASK 0x04
-# define JOY_ATARI_RIGHT_MASK 0x02
-# define JOY_ATARI_BUTTON_MASK 0x01
+#define JOY_ATARI_UP_MASK 0x10
+#define JOY_ATARI_DOWN_MASK 0x08
+#define JOY_ATARI_LEFT_MASK 0x04
+#define JOY_ATARI_RIGHT_MASK 0x02
+#define JOY_ATARI_BUTTON_MASK 0x01
 
-  extern int psp_irda_get_joy_event( irda_joy_t* irda_joy_evt );
-  extern void psp_irda_joy_convert( irda_joy_t* i_joy, SceCtrlData* psp_c );
-  extern int psp_irda_joy_init();
+extern int psp_irda_get_joy_event(irda_joy_t *irda_joy_evt);
+extern void psp_irda_joy_convert(irda_joy_t *i_joy, SceCtrlData *psp_c);
+extern int psp_irda_joy_init();
 
-  extern int psp_load_irda_mode();
-  extern int psp_irda_is_kbd_mode();
-  extern int psp_irda_is_joy_mode();
+extern int psp_load_irda_mode();
+extern int psp_irda_is_kbd_mode();
+extern int psp_irda_is_joy_mode();
 
-  extern int psp_irda_get_saved_mode();
-  extern int psp_irda_set_saved_mode();
+extern int psp_irda_get_saved_mode(void);
+extern int psp_irda_set_saved_mode(int mode);
+extern int psp_irda_load_config();
 
-# ifdef __cplusplus
+extern char *psp_irda_get_debug_string();
+
+#ifdef __cplusplus
 }
-# endif
+#endif
 
-# endif
+#endif

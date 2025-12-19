@@ -1,0 +1,43 @@
+name: Build Hugo Emulator
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential libsdl1.2-dev zlib1g-dev
+    - name: Build PC version
+      run: make -f Makefile.linux
+
+  build-psp:
+    runs-on: ubuntu-latest
+    container: pspdev/pspdev:latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build PSP version
+      run: make -f Makefile.psp
+
+  build-n64:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build N64 version
+      run: |
+        # build libdragon docker container
+        sudo apt-get update
+        sudo apt-get install -y git
+        git clone https://github.com/DragonMinded/libdragon.git
+        cd libdragon
+        docker build -t libdragon .
+        cd ..
+        # install latest libdragon and build hugo64
+        docker run -it -v $(pwd):/app libdragon /bin/bash -c "cd /app/libdragon && ./build.sh && cd .. && make -f Makefile.n64"

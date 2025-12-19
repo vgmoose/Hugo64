@@ -8,36 +8,37 @@
 #include <limits.h>
 #endif
 
-#include "sys_dep.h"
-#include "hard_pce.h"
 #include "cheat.h"
 #include "debug.h"
 #include "gfx.h"
+#include "hard_pce.h"
+#include "sys_dep.h"
 
-#define WIDTH   (360+64)
-#define HEIGHT  256
+// WIDTH and HEIGHT are defined in gfx.h
+// #define WIDTH   (360+64)
+// #define HEIGHT  256
 
 #include "cleantyp.h"
 
 #ifdef MSDOS
 
-#include <crt0.h>
 #include <conio.h>
+#include <crt0.h>
 #include <dir.h>
 #include <dos.h>
 
 #elif defined(LINUX)
 
+#include <linux/cdrom.h>
+#include <sys/ioctl.h>
 #include <sys/param.h>
 #include <sys/types.h>
-#include <sys/ioctl.h>
-#include <linux/cdrom.h>
 
 #elif defined(FREEBSD)
 
+#include <sys/ioctl.h>
 #include <sys/param.h>
 #include <sys/types.h>
-#include <sys/ioctl.h>
 
 #elif defined(WIN32) || defined(PSP)
 
@@ -51,8 +52,8 @@
 
 #ifdef KERNEL_DS
 
-#include "h6280.h"
 #include "globals.h"
+#include "h6280.h"
 #include "interupt.h"
 
 #else
@@ -61,10 +62,10 @@
 
 #endif
 
+#include "cd.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "cd.h"
 
 #ifdef ALLEGRO
 
@@ -76,8 +77,8 @@
 #define alleg_gui_unused
 
 #include "allegro.h"
-#include "info_dat.h"
 #include "data.h"
+#include "info_dat.h"
 // Include some informations to correctly use the datafile
 
 extern DATAFILE *datafile;
@@ -86,35 +87,33 @@ extern DATAFILE *datafile;
 
 #define SERVER_HOSTNAME_MAX_SIZE 256
 
-
-SInt32 CheckSprites (void);
-void RefreshLine (int Y1, int Y2);
-void RefreshScreen ();
-UInt32 CRC_file (char *);
-SInt32 CartLoad (char *name);
+SInt32 CheckSprites(void);
+void RefreshLine(int Y1, int Y2);
+void RefreshScreen();
+UInt32 CRC_file(char *);
+SInt32 CartLoad(char *name);
 #ifndef KERNEL_DS
-int ResetPCE (M6502 * M);
+int ResetPCE(M6502 *M);
 #else
-int ResetPCE ();
+int ResetPCE();
 #endif
-SInt32 InitMachine (void);
-void TrashMachine (void);
-SInt32 Joysticks (void);
-UInt32 msf2nb_sect (UChar min, UChar sec, UChar fra);
-void fill_cd_info ();
-void nb_sect2msf (UInt32 lsn, UChar * min, UChar * sec, UChar * frm);
-void delete_file_tmp (char *name, int dummy, int dummy2);
-UChar TimerInt ();
+SInt32 InitMachine(void);
+void TrashMachine(void);
+SInt32 Joysticks(void);
+UInt32 msf2nb_sect(UChar min, UChar sec, UChar fra);
+void fill_cd_info();
+void nb_sect2msf(UInt32 lsn, UChar *min, UChar *sec, UChar *frm);
+void delete_file_tmp(char *name, int dummy, int dummy2);
+UChar TimerInt();
 
-void init_log_file ();
-int InitPCE ();
-void TrashPCE ();
-int RunPCE (void);
-void pce_cd_read_sector (void);
-void issue_ADPCM_dma (void);
+void init_log_file();
+int InitPCE();
+void TrashPCE();
+int RunPCE(void);
+void pce_cd_read_sector(void);
+void issue_ADPCM_dma(void);
 
-char*
-search_possible_syscard();
+char *search_possible_syscard();
 
 extern FILE *out_snd;
 // The file used to put sound into
@@ -161,7 +160,6 @@ extern char tmp_basepath[PATH_MAX];
 
 extern char log_filename[PATH_MAX];
 // filename of the log
-
 
 #ifndef KERNEL_DS
 
@@ -227,29 +225,25 @@ extern UChar binbcd[0x100];
 
 extern UInt32 pce_cd_sectoraddy;
 
-struct host_video
-{
+struct host_video {
   boolean hardware_scaling;
 };
 
-struct host_sound
-{
+struct host_sound {
   boolean stereo;
   UInt32 freq;
   UInt16 sample_size;
   boolean signed_sound;
 };
 
-struct host_machine
-{
+struct host_machine {
   struct host_video video;
   struct host_sound sound;
 };
 
 extern struct host_machine host;
 
-struct hugo_options
-{
+struct hugo_options {
   boolean want_stereo;
   boolean want_fullscreen;
   boolean want_fullscreen_aspect;
@@ -272,8 +266,7 @@ struct hugo_options
 
 extern struct hugo_options option;
 
-typedef struct
-{
+typedef struct {
 
   UInt32 offset;
 
@@ -281,8 +274,7 @@ typedef struct
 
 } PatchEntry;
 
-typedef struct
-{
+typedef struct {
 
   UInt32 StartTime;
   UInt32 Duration;
@@ -290,15 +282,9 @@ typedef struct
 
 } SubtitleEntry;
 
+typedef enum { HCD_SOURCE_REGULAR_FILE, HCD_SOURCE_CD_TRACK } hcd_source_type;
 
-typedef enum
-{
-  HCD_SOURCE_REGULAR_FILE,
-  HCD_SOURCE_CD_TRACK
-} hcd_source_type;
-
-typedef struct
-{
+typedef struct {
   UChar beg_min;
   UChar beg_sec;
   UChar beg_fra;
@@ -333,63 +319,73 @@ extern UChar minimum_bios_hooking;
 
 extern UChar cart_reload;
 
-#define min(a,b) ({__typeof__(a) _a = (a); __typeof__(b) _b = (b);_a < _b ? _a : _b; })
+#define min(a, b)                                                              \
+  ({                                                                           \
+    __typeof__(a) _a = (a);                                                    \
+    __typeof__(b) _b = (b);                                                    \
+    _a < _b ? _a : _b;                                                         \
+  })
 
-#define max(a,b) ({__typeof__(a) _a = (a); __typeof__(b) _b = (b);_a > _b ? _a : _b; })
+#define max(a, b)                                                              \
+  ({                                                                           \
+    __typeof__(a) _a = (a);                                                    \
+    __typeof__(b) _b = (b);                                                    \
+    _a > _b ? _a : _b;                                                         \
+  })
 
 // Video related defines
 
 extern UChar can_write_debug;
 
-#define SpHitON    (io.VDC[CR].W&0x01)
-#define OverON     (io.VDC[CR].W&0x02)
-#define RasHitON   (io.VDC[CR].W&0x04)
-#define VBlankON   (io.VDC[CR].W&0x08)
-#define SpriteON   (io.VDC[CR].W&0x40)
-#define ScreenON   (io.VDC[CR].W&0x80)
+#define SpHitON (io.VDC[CR].W & 0x01)
+#define OverON (io.VDC[CR].W & 0x02)
+#define RasHitON (io.VDC[CR].W & 0x04)
+#define VBlankON (io.VDC[CR].W & 0x08)
+#define SpriteON (io.VDC[CR].W & 0x40)
+#define ScreenON (io.VDC[CR].W & 0x80)
 
-#define VDC_CR     0x01
-#define VDC_OR     0x02
-#define VDC_RR     0x04
-#define VDC_DS     0x08
-#define VDC_DV     0x10
-#define VDC_VD     0x20
-#define VDC_BSY    0x40
-#define VDC_SpHit       VDC_CR
-#define VDC_Over        VDC_OR
-#define VDC_RasHit      VDC_RR
-#define VDC_InVBlank    VDC_VD
-#define VDC_DMAfinish   VDC_DV
-#define VDC_SATBfinish  VDC_DS
+#define VDC_CR 0x01
+#define VDC_OR 0x02
+#define VDC_RR 0x04
+#define VDC_DS 0x08
+#define VDC_DV 0x10
+#define VDC_VD 0x20
+#define VDC_BSY 0x40
+#define VDC_SpHit VDC_CR
+#define VDC_Over VDC_OR
+#define VDC_RasHit VDC_RR
+#define VDC_InVBlank VDC_VD
+#define VDC_DMAfinish VDC_DV
+#define VDC_SATBfinish VDC_DS
 
-#define SATBIntON (io.VDC[DCR].W&0x01)
-#define DMAIntON  (io.VDC[DCR].W&0x02)
+#define SATBIntON (io.VDC[DCR].W & 0x01)
+#define DMAIntON (io.VDC[DCR].W & 0x02)
 
-#define IRQ2    1
-#define IRQ1    2
-#define TIRQ    4
+#define IRQ2 1
+#define IRQ1 2
+#define TIRQ 4
 
 // Joystick related defines
 #ifdef _DO_NOT_DEFINE_
-#define J_UP      0
-#define J_DOWN    1
-#define J_LEFT    2
-#define J_RIGHT   3
-#define J_I       4
-#define J_II      5
-#define J_SELECT  6
-#define J_START   7
-#define J_AUTOI   8
-#define J_AUTOII  9
-#define J_PI      10
-#define J_PII     11
+#define J_UP 0
+#define J_DOWN 1
+#define J_LEFT 2
+#define J_RIGHT 3
+#define J_I 4
+#define J_II 5
+#define J_SELECT 6
+#define J_START 7
+#define J_AUTOI 8
+#define J_AUTOII 9
+#define J_PI 10
+#define J_PII 11
 #define J_PSELECT 12
-#define J_PSTART  13
-#define J_PAUTOI  14
+#define J_PSTART 13
+#define J_PAUTOI 14
 #define J_PAUTOII 15
-#define J_PXAXIS  16
-#define J_PYAXIS  17
-#define J_MAX     18
+#define J_PXAXIS 16
+#define J_PYAXIS 17
+#define J_MAX 18
 #endif
 
 // Post include to avoid circular definitions

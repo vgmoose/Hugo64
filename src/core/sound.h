@@ -31,23 +31,22 @@ extern LPAUDIOWAVE lpWave;
 
 #include "cleantyp.h"
 
-#define SOUND_BUF_MS	200
+#define SOUND_BUF_MS 200
 // I think it's too long but for a beginning it'll be enough
 
-//#define SBUF_SIZE_BYTE  44100*SOUND_BUF_MS/1000
-// Calculated for mono sound
+// #define SBUF_SIZE_BYTE  44100*SOUND_BUF_MS/1000
+//  Calculated for mono sound
 #define SBUF_SIZE_BYTE 1024
-
 
 #ifdef ALLEGRO
 
-extern AUDIOSTREAM* PCM_stream;
+extern AUDIOSTREAM *PCM_stream;
 
 extern SAMPLE *CD_sample;
 
 #endif
 
-extern unsigned char * big_buf;
+extern unsigned char *big_buf;
 
 extern UChar gen_vol;
 
@@ -56,7 +55,7 @@ extern UInt32 sbuf_size;
 // the buffer where the "DATA-TO-SEND-TO-THE-SOUND-CARD" go
 // one for each channel
 
-extern char* adpcmbuf;
+extern char *adpcmbuf;
 
 extern UChar new_adpcm_play;
 // Have we begun a new adpcm sample (i.e. must be reset adpcm index/prev value)
@@ -75,7 +74,7 @@ extern UChar main_buf[SBUF_SIZE_BYTE];
 
 // indicates the last time music has been "released"
 
-extern UInt32	dwNewPos;
+extern UInt32 dwNewPos;
 
 extern UInt32 AdpcmFilledBuf;
 
@@ -84,9 +83,10 @@ extern char MP3_playing;
 
 int InitSound(void);
 void TrashSound(void);
+void ResetSound(void); /* Reset sound system */
 void WriteBuffer(char *, int, unsigned);
 
-void dump_audio_chunck(UChar* content, int length);
+void dump_audio_chunck(UChar *content, int length);
 
 int start_dump_audio(void);
 void stop_dump_audio(void);

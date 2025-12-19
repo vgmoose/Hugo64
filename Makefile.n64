@@ -1,0 +1,184 @@
+#
+# Makefile for PC Engine Emulator (N64 Port)
+# Using libdragon SDK
+#
+
+# Project name
+PROJECT_NAME = hugo64
+
+# Libdragon toolchain
+# Adjust this path to your libdragon installation
+N64_INST ?= $(LIBDRAGON)
+include $(N64_INST)/include/n64.mk
+
+# Override N64_LDFLAGS to remove unsupported flags for older GCC
+# This GCC version doesn't support --gc-sections or --wrap
+N64_LDFLAGS := $(filter-out --gc-sections,$(N64_LDFLAGS))
+N64_LDFLAGS := $(filter-out --wrap,$(N64_LDFLAGS))
+N64_LDFLAGS := $(filter-out __do_global_ctors,$(N64_LDFLAGS))
+
+# Source directories
+SRC_DIR = src
+CORE_DIR = $(SRC_DIR)/core
+N64_OSD_DIR = $(CORE_DIR)/n64
+
+# Output
+ROM = $(PROJECT_NAME).z64
+
+# Core emulator source files
+CORE_SRCS = \
+	$(CORE_DIR)/h6280.c \
+	$(CORE_DIR)/pce.c \
+	$(CORE_DIR)/hard_pce.c \
+	$(CORE_DIR)/gfx.c \
+	$(CORE_DIR)/sprite.c \
+	$(CORE_DIR)/sound.c \
+	$(CORE_DIR)/mix.c \
+	$(CORE_DIR)/utils.c \
+	$(CORE_DIR)/optable.c \
+	$(CORE_DIR)/format.c \
+	$(CORE_DIR)/bios.c \
+	$(CORE_DIR)/cheat.c \
+	$(CORE_DIR)/debug.c \
+	$(CORE_DIR)/bp.c \
+	$(CORE_DIR)/dis.c \
+	$(CORE_DIR)/edit_ram.c \
+	$(CORE_DIR)/followop.c \
+	$(CORE_DIR)/hugo.c \
+	$(CORE_DIR)/list_rom.c \
+	$(CORE_DIR)/iniconfig.c
+
+# N64 OSD layer source files
+N64_OSD_SRCS = \
+	$(N64_OSD_DIR)/osd_n64_machine.c \
+	$(N64_OSD_DIR)/osd_n64_gfx.c \
+	$(N64_OSD_DIR)/osd_n64_gfx_rdp.c \
+	$(N64_OSD_DIR)/osd_n64_input.c \
+	$(N64_OSD_DIR)/osd_n64_snd.c \
+	$(N64_OSD_DIR)/osd_n64_cd.c
+
+# N64 main source
+N64_MAIN_SRCS = \
+	$(SRC_DIR)/n64_main.c
+
+# All source files
+SRCS = $(CORE_SRCS) $(N64_OSD_SRCS) $(N64_MAIN_SRCS)
+
+# Object files
+OBJS = $(SRCS:.c=.o)
+
+# Include directories
+INCLUDES = \
+	-I$(SRC_DIR) \
+	-I$(CORE_DIR) \
+	-I$(N64_OSD_DIR)
+
+# Compiler flags
+CFLAGS += -std=gnu99 -O2 -Wall -Wno-unused-variable -Wno-unused-function
+CFLAGS += -Wno-address  # Suppress pointer comparison warnings
+CFLAGS += -G0  # Disable small-data section optimization
+CFLAGS += $(INCLUDES)
+CFLAGS += -DN64 -DBIG_ENDIAN_SYSTEM -DWORDS_BIGENDIAN
+CFLAGS += -DKERNEL_DS  # Use the kernel-style CPU core
+CFLAGS += -DNO_STDIO_REDIRECT
+CFLAGS += -DNEW_GFX_ENGINE  # Enable new graphics engine
+
+# Disable features not needed for initial port
+CFLAGS += -DNO_CD_SUPPORT
+CFLAGS += -DNO_ALLEGRO
+CFLAGS += -DNO_SEAL_SOUND
+CFLAGS += -fno-exceptions  # Disable C++ exceptions (we're pure C)
+
+# Linker flags (no --gc-sections or --wrap for this GCC version)
+LDFLAGS = -march=vr4300 -mtune=vr4300 -nostartfiles
+
+# Assets for DFS (Dragon File System)
+ASSETS_DIR = filesystem
+ASSETS = $(wildcard $(ASSETS_DIR)/*)
+
+# Default target
+all: $(ROM)
+
+# Build DFS filesystem
+$(PROJECT_NAME).dfs: $(ASSETS)
+	@echo "  [DFS] Creating filesystem..."
+	@mkdir -p $(ASSETS_DIR)
+	$(N64_MKDFS) $@ $(ASSETS_DIR)
+
+# Build ROM (following libdragon's build process)
+$(ROM): $(PROJECT_NAME).elf $(PROJECT_NAME).dfs
+	@echo "Building ROM: $@"
+	@echo "  [SYM] Creating symbol file..."
+	$(N64_SYM) $< $<.sym
+	@echo "  [STRIP] Stripping ELF..."
+	cp $< $<.stripped
+	$(N64_STRIP) -s $<.stripped
+	@echo "  [COMPRESS] Compressing ELF..."
+	$(N64_ELFCOMPRESS) -o . -c 1 $<.stripped
+	@echo "  [N64TOOL] Creating ROM with DFS..."
+	@rm -f $@
+	$(N64_TOOL) -t "PSP-Hugo N64" --toc --output $@ --align 256 $<.stripped --align 8 $<.sym --align 16 $(PROJECT_NAME).dfs
+	@echo "ROM built successfully: $@"
+	@ls -lh $@
+
+# Link executable
+$(PROJECT_NAME).elf: $(OBJS)
+	@echo "Linking: $@"
+	$(CC) -o $@ $^ $(LDFLAGS) -ldragon -lc -lm -ldragonsys
+	$(N64_SIZE) $@
+
+# Compile C files
+%.o: %.c
+	@echo "Compiling: $<"
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# Clean build artifacts
+clean:
+	@echo "Cleaning..."
+	rm -f $(OBJS)
+	rm -f $(PROJECT_NAME).elf
+	rm -f $(ROM)
+	@echo "Clean complete"
+
+# Install to N64 (requires hardware)
+install: $(ROM)
+	@echo "Installing to N64..."
+	# TODO: Add your flash cart upload command here
+	# Example for UNFLoader:
+	# UNFLoader -r $(ROM)
+
+# Run in emulator (requires Ares or similar)
+run: $(ROM)
+	@echo "Running in emulator..."
+	# TODO: Add your emulator command here
+	# Example: ares $(ROM)
+
+# Debug info
+info:
+	@echo "Project: $(PROJECT_NAME)"
+	@echo "ROM: $(ROM)"
+	@echo "Sources: $(words $(SRCS)) files"
+	@echo "Objects: $(words $(OBJS)) files"
+	@echo "N64_INST: $(N64_INST)"
+
+# Help
+help:
+	@echo "PC Engine Emulator for N64 - Build System"
+	@echo ""
+	@echo "Targets:"
+	@echo "  all      - Build the ROM (default)"
+	@echo "  clean    - Remove build artifacts"
+	@echo "  install  - Install ROM to N64 hardware"
+	@echo "  run      - Run ROM in emulator"
+	@echo "  info     - Show build information"
+	@echo "  help     - Show this help message"
+	@echo ""
+	@echo "Requirements:"
+	@echo "  - libdragon SDK installed"
+	@echo "  - N64_INST or LIBDRAGON environment variable set"
+	@echo "  - MIPS GCC toolchain"
+	@echo ""
+	@echo "Example:"
+	@echo "  make clean all"
+
+.PHONY: all clean install run info help

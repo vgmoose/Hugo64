@@ -1,0 +1,37 @@
+# Build artifacts
+*.o
+*.d
+*.elf
+*.stripped
+*.sym
+*.z64
+*.dfs
+*.bin
+*.SFO
+EBOOT.PBP
+__SCE__psphugo/
+%__SCE__psphugo/
+hugo-pc
+
+# Log files
+*.log
+
+# System files
+.DS_Store
+
+# Temporary files
+*.bak
+*.bak*
+
+# Core directories that might be untracked or generated
+libdragon/
+libdragon-docker/
+zlib/
+
+# Local configuration
+hugo/
+filesystem/
+test_roms/
+
+build.sh
+build-psp.sh

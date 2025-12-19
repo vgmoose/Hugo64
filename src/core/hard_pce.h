@@ -12,24 +12,31 @@
 
 #include <stdio.h>
 
-#include "config.h"
 #include "cleantyp.h"
+#include "config.h"
 
-#ifndef LINUX_MODE
-# define PSP_UNCACHE_PTR(p) ( ((long)(p))|0x40000000 )
-# define PSP_NORMAL_PTR(p)  ( ((long)(p))&0xBFFFFFFF )
+/* Platform-specific pointer macros */
+#if defined(N64)
+/* N64: No cache manipulation needed */
+#define PSP_UNCACHE_PTR(p) (p)
+#define PSP_NORMAL_PTR(p) (p)
+#elif !defined(LINUX_MODE)
+/* PSP: Cache manipulation */
+#define PSP_UNCACHE_PTR(p) (((long)(p)) | 0x40000000)
+#define PSP_NORMAL_PTR(p) (((long)(p)) & 0xBFFFFFFF)
 #else
-# define PSP_UNCACHE_PTR(p) (p)
-# define PSP_NORMAL_PTR(p)  (p)
+/* Linux/other: No cache manipulation */
+#define PSP_UNCACHE_PTR(p) (p)
+#define PSP_NORMAL_PTR(p) (p)
 #endif
 
 #if defined(SHARED_MEMORY)
 
 #if !defined(WIN32)
 
-#include <sys/types.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
+#include <sys/types.h>
 
 #else
 
@@ -39,59 +46,59 @@
 
 #endif
 
-#define PSG_VOICE_REG           0 /* voice index */
+#define PSG_VOICE_REG 0 /* voice index */
 
-#define PSG_VOLUME_REG          1 /* master volume */
+#define PSG_VOLUME_REG 1 /* master volume */
 
-#define PSG_FREQ_LSB_REG        2 /* lower 8 bits of 12 bit frequency */
+#define PSG_FREQ_LSB_REG 2 /* lower 8 bits of 12 bit frequency */
 
-#define PSG_FREQ_MSB_REG        3 /* actually most significant nibble */
+#define PSG_FREQ_MSB_REG 3 /* actually most significant nibble */
 
-#define PSG_DDA_REG             4
-#define PSG_DDA_ENABLE          0x80 /* bit 7 */
-#define PSG_DDA_DIRECT_ACCESS   0x40 /* bit 6 */
-#define PSG_DDA_VOICE_VOLUME    0x1F /* bits 0-4 */
+#define PSG_DDA_REG 4
+#define PSG_DDA_ENABLE 0x80        /* bit 7 */
+#define PSG_DDA_DIRECT_ACCESS 0x40 /* bit 6 */
+#define PSG_DDA_VOICE_VOLUME 0x1F  /* bits 0-4 */
 
-#define PSG_BALANCE_REG         5
-#define PSG_BALANCE_LEFT        0xF0 /* bits 4-7 */
-#define PSG_BALANCE_RIGHT       0x0F /* bits 0-3 */
+#define PSG_BALANCE_REG 5
+#define PSG_BALANCE_LEFT 0xF0  /* bits 4-7 */
+#define PSG_BALANCE_RIGHT 0x0F /* bits 0-3 */
 
-#define PSG_DATA_INDEX_REG      6
+#define PSG_DATA_INDEX_REG 6
 
-#define PSG_NOISE_REG           7
-#define PSG_NOISE_ENABLE        0x80 /* bit 7 */
+#define PSG_NOISE_REG 7
+#define PSG_NOISE_ENABLE 0x80 /* bit 7 */
 
 /**
-  * Exported functions to access hardware
-  **/
+ * Exported functions to access hardware
+ **/
 
-void hard_init (void);
-void hard_term (void);
+void hard_init(void);
+void hard_term(void);
 
-void	IO_write (UInt16 A,UChar V);
-UChar	IO_read  (UInt16 A);
-void	bank_set (UChar P, UChar V);
+void IO_write(UInt16 A, UChar V);
+UChar IO_read(UInt16 A);
+void bank_set(UChar P, UChar V);
 
-void	(*write_memory_function)(UInt16,UChar);
-UChar	(*read_memory_function)(UInt16);
+extern void (*write_memory_function)(UInt16, UChar);
+extern UChar (*read_memory_function)(UInt16);
 
-#define Wr6502(A,V) ((*write_memory_function)((A),(V)))
+#define Wr6502(A, V) ((*write_memory_function)((A), (V)))
 
 #define Rd6502(A) ((*read_memory_function)(A))
 
 void dump_pce_cpu_environment();
 
 /**
-  * Global structure for all hardware variables
-  **/
+ * Global structure for all hardware variables
+ **/
 
 #include "shared_memory.h"
 
 /**
-  * Exported variables
-  **/
+ * Exported variables
+ **/
 
-extern struct_hard_pce* hard_pce;
+extern struct_hard_pce *hard_pce;
 // The global structure for all hardware variables
 
 #define io (*p_io)
@@ -125,11 +132,11 @@ extern UChar *Pal;
 // Each of the 512 available PCE colors (333 RGB -> 512 colors)
 // got a correspondancy in the 256 fixed colors palette
 
-extern UChar *VRAM2,*VRAMS;
+extern UChar *VRAM2, *VRAMS;
 // These are array to keep in memory the result of the linearisation of
 // PCE sprites and tiles
 
-extern UChar *vchange,*vchanges;
+extern UChar *vchange, *vchanges;
 // These array are boolean array to know if we must update the
 // corresponding linear sprite representation in VRAM2 and VRAMS or not
 // if (vchanges[5] != 0) 6th pattern in VRAM2 must be updated
@@ -167,28 +174,30 @@ extern UChar cd_sectorcnt;
 //! number of the current command of the cd interface
 extern UChar pce_cd_curcmd;
 
-extern UChar* zp_base;
+extern UChar *zp_base;
 // pointer to the beginning of the Zero Page area
 
-extern UChar* sp_base;
+extern UChar *sp_base;
 // pointer to the beginning of the Stack Area
 
-extern UChar* mmr;
+extern UChar *mmr;
 // Value of each of the MMR registers
 
 extern UChar *IOAREA;
-// physical address on emulator machine of the IO area (fake address as it has to be handled specially)
+// physical address on emulator machine of the IO area (fake address as it has
+// to be handled specially)
 
-//! 
+//!
 extern UChar *PageR[8];
 extern UChar *ROMMapR[256];
 
 extern UChar *PageW[8];
 extern UChar *ROMMapW[256];
 
-//! False "ram"s in which you can read/write (to homogeneize writes into RAM, BRAM, ... as well as in rom) but the result isn't coherent
-extern UChar* trap_ram_read;
-extern UChar* trap_ram_write;
+//! False "ram"s in which you can read/write (to homogeneize writes into RAM,
+//! BRAM, ... as well as in rom) but the result isn't coherent
+extern UChar *trap_ram_read;
+extern UChar *trap_ram_write;
 
 // physical address on emulator machine of each of the 256 banks
 
@@ -206,34 +215,34 @@ extern UInt32 *p_cyclecountold;
 
 extern SInt32 *p_external_control_cpu;
 
-# define TimerPeriod 1097
+#define TimerPeriod 1097
 // Base period for the timer
 
 // registers:
 
 #if defined(SHARED_MEMORY)
 
-#define reg_pc	(*p_reg_pc)
-#define reg_a   (*p_reg_a)
-#define reg_x   (*p_reg_x)
-#define reg_y   (*p_reg_y)
-#define reg_p   (*p_reg_p)
-#define reg_s   (*p_reg_s)
+#define reg_pc (*p_reg_pc)
+#define reg_a (*p_reg_a)
+#define reg_x (*p_reg_x)
+#define reg_y (*p_reg_y)
+#define reg_p (*p_reg_p)
+#define reg_s (*p_reg_s)
 
 extern UInt16 *p_reg_pc;
-extern UChar  *p_reg_a;
-extern UChar  *p_reg_x;
-extern UChar  *p_reg_y;
-extern UChar  *p_reg_p;
-extern UChar  *p_reg_s;
+extern UChar *p_reg_a;
+extern UChar *p_reg_x;
+extern UChar *p_reg_y;
+extern UChar *p_reg_p;
+extern UChar *p_reg_s;
 
 #else
 extern UInt16 reg_pc;
-extern UChar  reg_a;
-extern UChar  reg_x;
-extern UChar  reg_y;
-extern UChar  reg_p;
-extern UChar  reg_s;
+extern UChar reg_a;
+extern UChar reg_x;
+extern UChar reg_y;
+extern UChar reg_p;
+extern UChar reg_s;
 #endif
 
 // These are the main h6280 register, reg_p is the flag register
@@ -241,39 +250,57 @@ extern UChar  reg_s;
 #define cycles (*p_cycles)
 
 extern UInt32 *p_cycles;
-// Number of pc engine cycles elapsed since the resetting of the emulated console
+// Number of pc engine cycles elapsed since the resetting of the emulated
+// console
 
 /**
-  * Definitions to ease writing
-  **/
+ * Definitions to ease writing
+ **/
 
-#define	VRR	2
+#define VRR 2
 enum _VDC_REG {
-  MAWR,	/*  0 */ /* Memory Address Write Register */
-  MARR,	/*  1 */ /* Memory Adress Read Register */
-  VWR,	/*  2 */ /* VRAM Read Register / VRAM Write Register */
-  vdc3,	/*  3 */
-  vdc4,	/*  4 */
-  CR,   /*  5 */ /* Control Register */
-  RCR,	/*  6 */ /* Raster Compare Register */
-  BXR,	/*  7 */ /* Horizontal scroll offset */
-  BYR,	/*  8 */ /* Vertical scroll offset */
-  MWR,	/*  9 */ /* Memory Width Register */
-  HSR,	/*  A */ /* Unknown, other horizontal definition */
-  HDR,	/*  B */ /* Horizontal Definition */
-  VPR,	/*  C */ /* Higher byte = VDS, lower byte = VSW */
-  VDW,	/*  D */ /* Vertical Definition */
-  VCR,	/*  E */ /* Vertical counter between restarting of display*/
-  DCR,	/*  F */ /* DMA Control */
-  SOUR,	/* 10 */ /* Source Address of DMA transfert */
-  DISTR,/* 11 */ /* Destination Address of DMA transfert */
-  LENR,	/* 12 */ /* Length of DMA transfert */
-  SATB	/* 13 */ /* Adress of SATB */
+  MAWR,
+  /*  0 */ /* Memory Address Write Register */
+  MARR,
+  /*  1 */ /* Memory Adress Read Register */
+  VWR,
+  /*  2 */ /* VRAM Read Register / VRAM Write Register */
+  vdc3,    /*  3 */
+  vdc4,    /*  4 */
+  CR,
+  /*  5 */ /* Control Register */
+  RCR,
+  /*  6 */ /* Raster Compare Register */
+  BXR,
+  /*  7 */ /* Horizontal scroll offset */
+  BYR,
+  /*  8 */ /* Vertical scroll offset */
+  MWR,
+  /*  9 */ /* Memory Width Register */
+  HSR,
+  /*  A */ /* Unknown, other horizontal definition */
+  HDR,
+  /*  B */ /* Horizontal Definition */
+  VPR,
+  /*  C */ /* Higher byte = VDS, lower byte = VSW */
+  VDW,
+  /*  D */ /* Vertical Definition */
+  VCR,
+  /*  E */ /* Vertical counter between restarting of display*/
+  DCR,
+  /*  F */ /* DMA Control */
+  SOUR,
+  /* 10 */ /* Source Address of DMA transfert */
+  DISTR,
+  /* 11 */ /* Destination Address of DMA transfert */
+  LENR,
+  /* 12 */      /* Length of DMA transfert */
+  SATB /* 13 */ /* Adress of SATB */
 };
 
-#define	NODATA	   0xff
-#define	ENABLE	   1
-#define	DISABLE	   0
+#define NODATA 0xff
+#define ENABLE 1
+#define DISABLE 0
 
 #define AC_ENABLE_OFFSET_BASE_6 0x40
 #define AC_ENABLE_OFFSET_BASE_A 0x20

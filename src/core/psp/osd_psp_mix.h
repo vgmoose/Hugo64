@@ -2,44 +2,47 @@
  * Nintendo Gamecube Mixer
  ****************************************************************************/
 
-extern void MixStereoSound( unsigned short *dst, int samples );
+extern void MixStereoSound(unsigned short *dst, int samples);
 extern void InitPSG();
-extern void processPSGEvent( int event, unsigned char data );
+extern void processPSGEvent(int event, unsigned char data);
+
+extern void HCD_mp3_reset(void);
+extern void WriteBuffer_22K(char *buf, int ch, unsigned dwSize);
+extern void WriteBuffer_44K(char *buf, int ch, unsigned dwSize);
 
 /*** Main Channel Structure ***/
 typedef struct {
 
-        /*** Main ***/
-        int enabled;
-        unsigned int phase;
+  /*** Main ***/
+  int enabled;
+  unsigned int phase;
 
-        /*** Volume ***/
-        unsigned int balanceL;
-        unsigned int balanceR;
-        unsigned int channelVolume;
-        int outVolumeL;
-        int outVolumeR;
+  /*** Volume ***/
+  unsigned int balanceL;
+  unsigned int balanceR;
+  unsigned int channelVolume;
+  int outVolumeL;
+  int outVolumeR;
 
-        /*** Frequency ***/
-        unsigned int frequency;
-        unsigned int deltaFreq;
+  /*** Frequency ***/
+  unsigned int frequency;
+  unsigned int deltaFreq;
 
-        /*** Wave Data ***/
-        int waveindex;
-        int wavedata[32];
+  /*** Wave Data ***/
+  int waveindex;
+  int wavedata[32];
 
-        /*** Direct Data ***/
-	int ddabytecount;
-	int ddabytesperframe;
-        int ddaenabled;
-        int ddaindex;
-        int ddaphase;
-        int ddadata[1024];		/*** Allow for a few frames ***/
+  /*** Direct Data ***/
+  int ddabytecount;
+  int ddabytesperframe;
+  int ddaenabled;
+  int ddaindex;
+  int ddaphase;
+  int ddadata[1024]; /*** Allow for a few frames ***/
 
-        /*** Noise ***/
-        int noiseenabled;
-        unsigned int noisefrequency;
-        unsigned int deltaNoise;
+  /*** Noise ***/
+  int noiseenabled;
+  unsigned int noisefrequency;
+  unsigned int deltaNoise;
 
 } PSGCHANNEL;
-

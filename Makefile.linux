@@ -1,0 +1,94 @@
+#
+# Hugo PC Engine Emulator - Linux/Mac Build
+# Uses the PSP-Hugo core files (already extracted from original Hugo)
+#
+
+TARGET = hugo-pc
+
+# Use SDL1.2
+SDL_CONFIG = sdl-config
+
+# Core emulator source files (from PSP-Hugo's src/core directory)
+CORE_SRCS = \
+	src/core/h6280.c \
+	src/core/pce.c \
+	src/core/hard_pce.c \
+	src/core/gfx.c \
+	src/core/sprite.c \
+	src/core/sound.c \
+	src/core/mix.c \
+	src/core/utils.c \
+	src/core/optable.c \
+	src/core/format.c \
+	src/core/bios.c \
+	src/core/cheat.c \
+	src/core/debug.c \
+	src/core/bp.c \
+	src/core/dis.c \
+	src/core/edit_ram.c \
+	src/core/followop.c \
+	src/core/hugo.c \
+	src/core/list_rom.c
+
+# Linux/Mac OSD layer - create minimal stubs
+LINUX_OSD_SRCS = \
+	src/linux/osd_linux_machine.c \
+	src/linux/osd_linux_gfx.c \
+	src/linux/osd_linux_snd.c \
+	src/linux/osd_linux_cd.c
+
+# Main program
+MAIN_SRCS = \
+	src/linux_main.c
+
+# All source files
+SRCS = $(CORE_SRCS) $(LINUX_OSD_SRCS) $(MAIN_SRCS)
+
+# Object files
+OBJS = $(SRCS:.c=.o)
+
+# Compiler flags
+SDL_CFLAGS = $(shell $(SDL_CONFIG) --cflags)
+SDL_LIBS = $(shell $(SDL_CONFIG) --libs)
+
+CFLAGS = $(SDL_CFLAGS) \
+	-Isrc -Isrc/core -Isrc/linux \
+	-DLINUX_MODE \
+	-DKERNEL_DS \
+	-DNEW_GFX_ENGINE \
+	-DNO_CD_SUPPORT \
+	-DNO_STDIO_REDIRECT \
+	-g -O2 \
+	-Wno-unused-variable \
+	-Wno-unused-function \
+	-Wno-format \
+	-Wno-pointer-sign \
+	-Wno-incompatible-pointer-types \
+	-Wno-implicit-function-declaration
+
+# Linker flags
+LDFLAGS = $(SDL_LIBS) -lz -lm -lpthread
+
+# Default target
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+	@echo "Linking: $@"
+	gcc $(OBJS) $(LDFLAGS) -o $(TARGET)
+	@echo "Build successful!"
+	@ls -lh $(TARGET)
+
+# Compile C files
+%.o: %.c
+	@echo "Compiling: $<"
+	gcc $(CFLAGS) -c $< -o $@
+
+clean:
+	@echo "Cleaning..."
+	rm -f $(OBJS) $(TARGET)
+	@echo "Clean complete"
+
+run: $(TARGET)
+	./$(TARGET) test_roms/Cubman.pce
+
+.PHONY: all clean run

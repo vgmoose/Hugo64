@@ -1,12 +1,12 @@
 #ifndef _SPRITE_H_
 #define _SPRITE_H_
 
-#include "pce.h"
 #include "cleantyp.h"
 #include "mix.h"
+#include "pce.h"
 
-typedef	struct {
-	short y,x,no,atr;
+typedef struct {
+  short y, x, no, atr;
 } SPR;
 /* Sprite structure
  * y,x = pos
@@ -38,24 +38,23 @@ extern UChar BGONSwitch;
 extern UChar SPONSwitch;
 /* Do we have to draw sprites ? */
 
-extern UInt16* ods_pal;
+extern UInt16 *ods_pal;
 
-#define	PAL(c)	osd_pal[R[c]]
-#define	SPal	(Pal+256)
+#define PAL(c) osd_pal[R[c]]
+#define SPal (Pal + 256)
 
-#define	MinLine	io.minline
-#define	MaxLine	io.maxline
+#define MinLine io.minline
+#define MaxLine io.maxline
 
-//#define ScrollX	io.scroll_x
-//#define ScrollY io.scroll_y
-#define	ScrollX	io.VDC[BXR].W
-#define	ScrollY	io.VDC[BYR].W
-extern int	ScrollYDiff;
+// #define ScrollX	io.scroll_x
+// #define ScrollY io.scroll_y
+#define ScrollX io.VDC[BXR].W
+#define ScrollY io.VDC[BYR].W
+extern int ScrollYDiff;
 
-extern int	oldScrollX;
-extern int	oldScrollY;
-extern int	oldScrollYDiff;
-
+extern int oldScrollX;
+extern int oldScrollY;
+extern int oldScrollYDiff;
 
 /*
 ####################################
@@ -70,7 +69,7 @@ extern int	oldScrollYDiff;
 */
 #ifdef ALLEGRO
 
-extern BITMAP* dirty_spr[0x20000/32];
+extern BITMAP *dirty_spr[0x20000 / 32];
 // Used for precalculation of sprites, VRAMSIZE/32 is for # of sprite
 
 #endif
@@ -92,25 +91,34 @@ extern char exact_putspritem;
 extern int frame;
 // number of frame displayed
 
-//extern void (*PutSpriteMaskedFunction)(byte *P,byte *C,unsigned	long *C2,byte *R,int h,int inc,byte *M,byte pr);
-// the general function for *masked
+// extern void (*PutSpriteMaskedFunction)(byte *P,byte *C,unsigned	long
+// *C2,byte *R,int h,int inc,byte *M,byte pr);
+//  the general function for *masked
 
-//extern void (*PutSpriteMakeMaskedFunction)(byte *P,byte *C,unsigned	long *C2,byte *R,int h,int inc,byte *M,byte pr);
-// the general function for *makemasked*
+// extern void (*PutSpriteMakeMaskedFunction)(byte *P,byte *C,unsigned	long
+// *C2,byte *R,int h,int inc,byte *M,byte pr);
+//  the general function for *makemasked*
 
-//extern void PutSpriteM(byte *P,byte *C,unsigned	long *C2,byte *R,int h,int inc,byte *M,byte pr);
-// the exact function
+// extern void PutSpriteM(byte *P,byte *C,unsigned	long *C2,byte *R,int
+// h,int inc,byte *M,byte pr);
+//  the exact function
 
-//extern void PutSpriteMakeMask(byte *P,byte *C,unsigned	long *C2,byte *R,int h,int inc,byte *M,byte pr);
-// the exact function
+// extern void PutSpriteMakeMask(byte *P,byte *C,unsigned	long *C2,byte
+// *R,int h,int inc,byte *M,byte pr);
+//  the exact function
 
-//extern void PutSprite(byte *P,byte *C,unsigned	long *C2,byte *R,int h,int inc);
-// the simplified function
+// extern void PutSprite(byte *P,byte *C,unsigned	long *C2,byte *R,int
+// h,int inc);
+//  the simplified function
 
-extern void RefreshSpriteExact(int,int,unsigned char);
+extern void RefreshSpriteExact(int, int, unsigned char);
 // The true refreshing function
 
-extern void (*RefreshSprite)(int Y1,int Y2,unsigned char bg);
+extern void (*RefreshSprite)(int Y1, int Y2, unsigned char bg);
 // The pointer toward the used function
+
+/* Platform-specific functions called from sprite rendering */
+extern void hugo_render_update(void);
+extern void psp_update_keys(void);
 
 #endif

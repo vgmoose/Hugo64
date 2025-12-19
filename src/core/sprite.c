@@ -18,6 +18,10 @@
 
 #include "utils.h"
 
+#ifdef N64
+#include "../n64_config.h"
+#endif
+
 UChar BGONSwitch = 1;
 // do we have to draw background ?
 
@@ -39,11 +43,10 @@ static UChar *SPM = SPM_raw + XBUF_WIDTH * 64 + 32;
 int frame = 0;
 // number of frame displayed
 
-
 /*
       Hit Chesk Sprite#0 and others
 */
-# if 0 //LUDO:
+#if 0 // LUDO:
 SInt32
 CheckSprites (void)
 {
@@ -67,7 +70,7 @@ CheckSprites (void)
     }
   return FALSE;
 }
-# endif
+#endif
 
 /*****************************************************************************
 
@@ -78,32 +81,27 @@ CheckSprites (void)
     Return:nothing, but updates VRAM2
 
 *****************************************************************************/
-static void
-plane2pixel (int no)
-{
-  UChar  *C  = VRAM + no * 32;
+static void plane2pixel(int no) {
+  UChar *C = VRAM + no * 32;
   UInt32 *C2 = ((UInt32 *)VRAM2) + no * 8;
 
   int len = 8;
   while (len-- > 0) {
-      UInt32 L;
-      UInt32 M = *C++;
-      L =
-      ((M & 0x88) >> 3) | ((M & 0x44) << 6) | ((M & 0x22) << 15) |
-      ((M & 0x11) << 24);
-      M = *C++;
-      L |=
-      ((M & 0x88) >> 2) | ((M & 0x44) << 7) | ((M & 0x22) << 16) |
-      ((M & 0x11) << 25);
-      M = C[14];
-      L |=
-      ((M & 0x88) >> 1) | ((M & 0x44) << 8) | ((M & 0x22) << 17) |
-      ((M & 0x11) << 26);
-      M = C[15];
-      L |=
-      ((M & 0x88)) | ((M & 0x44) << 9) | ((M & 0x22) << 18) | ((M & 0x11) << 27);
-      *C2++ = L;
-    }
+    UInt32 L;
+    UInt32 M = *C++;
+    L = ((M & 0x88) >> 3) | ((M & 0x44) << 6) | ((M & 0x22) << 15) |
+        ((M & 0x11) << 24);
+    M = *C++;
+    L |= ((M & 0x88) >> 2) | ((M & 0x44) << 7) | ((M & 0x22) << 16) |
+         ((M & 0x11) << 25);
+    M = C[14];
+    L |= ((M & 0x88) >> 1) | ((M & 0x44) << 8) | ((M & 0x22) << 17) |
+         ((M & 0x11) << 26);
+    M = C[15];
+    L |= ((M & 0x88)) | ((M & 0x44) << 9) | ((M & 0x22) << 18) |
+         ((M & 0x11) << 27);
+    *C2++ = L;
+  }
 }
 
 /*****************************************************************************
@@ -116,10 +114,7 @@ plane2pixel (int no)
 
 *****************************************************************************/
 
-
-static void
-sp2pixel (int no)
-{
+static void sp2pixel(int no) {
   UChar M;
   UChar *C;
   UInt32 *C2;
@@ -127,30 +122,26 @@ sp2pixel (int no)
   C2 = ((UInt32 *)VRAMS) + no * 32;
   int len = 32;
   while (len-- > 0) {
-      UInt32 L;
-      M = C[0];
-      L =
-      ((M & 0x88) >> 3) | ((M & 0x44) << 6) | ((M & 0x22) << 15) |
-      ((M & 0x11) << 24);
-      M = C[32];
-      L |=
-      ((M & 0x88) >> 2) | ((M & 0x44) << 7) | ((M & 0x22) << 16) |
-      ((M & 0x11) << 25);
-      M = C[64];
-      L |=
-      ((M & 0x88) >> 1) | ((M & 0x44) << 8) | ((M & 0x22) << 17) |
-      ((M & 0x11) << 26);
-      M = C[96];
-      L |=
-      ((M & 0x88)) | ((M & 0x44) << 9) | ((M & 0x22) << 18) | ((M & 0x11) <<
-                                                 27);
-      *C2++ = L;
-      C++;
-    }
+    UInt32 L;
+    M = C[0];
+    L = ((M & 0x88) >> 3) | ((M & 0x44) << 6) | ((M & 0x22) << 15) |
+        ((M & 0x11) << 24);
+    M = C[32];
+    L |= ((M & 0x88) >> 2) | ((M & 0x44) << 7) | ((M & 0x22) << 16) |
+         ((M & 0x11) << 25);
+    M = C[64];
+    L |= ((M & 0x88) >> 1) | ((M & 0x44) << 8) | ((M & 0x22) << 17) |
+         ((M & 0x11) << 26);
+    M = C[96];
+    L |= ((M & 0x88)) | ((M & 0x44) << 9) | ((M & 0x22) << 18) |
+         ((M & 0x11) << 27);
+    *C2++ = L;
+    C++;
+  }
 }
 
-#define      FC_W      io.screen_w
-#define      FC_H      256
+#define FC_W io.screen_w
+#define FC_H 256
 
 /*****************************************************************************
 
@@ -161,14 +152,22 @@ sp2pixel (int no)
     Return: nothing
 
 *****************************************************************************/
-void
-RefreshLine (int Y1, int Y2)
-{
+void RefreshLine(int Y1, int Y2) {
   int X1, XW, Line;
   int x, y, h, offset, Shift;
   UInt16 *PP;
 
-  if (!(ScreenON && BGONSwitch)) return;
+  static int refresh_log = 0;
+  if (refresh_log < 10) {
+    printf("RefreshLine(%d,%d) frame=%d: ScreenON=%d, bg_w=%d, screen_w=%d\n",
+           Y1, Y2, frame, ScreenON, io.bg_w, io.screen_w);
+    refresh_log++;
+  }
+
+  // TEMPORARY HACK: Render even if screen is off (for debugging)
+  // if (!(ScreenON && BGONSwitch)) return;
+  if (!BGONSwitch)
+    return; // Only check BGONSwitch, ignore ScreenON
 
   Y2++;
   PP = osd_gfx_buffer + XBUF_WIDTH * Y1;
@@ -177,83 +176,150 @@ RefreshLine (int Y1, int Y2)
   offset = y & 7;
   h = 8 - offset;
   if (h > Y2 - Y1)
-  h = Y2 - Y1;
+    h = Y2 - Y1;
   y >>= 3;
   PP -= ScrollX & 7;
   XW = io.screen_w / 8 + 1;
   Shift = ScrollX & 7;
 
-  for (Line = Y1; Line < Y2; y++)
-  {
+  for (Line = Y1; Line < Y2; y++) {
     x = ScrollX / 8;
     y &= io.bg_h - 1;
-    UInt16* p_vram = ((UInt16 *)VRAM) + (y * io.bg_w);
-    for (X1 = 0; X1 < XW; X1++, x++, PP += 8)
-    {
-      UChar  *R;
+
+    // Now that endianness is fixed, use bg_w for proper scrolling support
+    UInt16 *p_vram = ((UInt16 *)VRAM) + (y * io.bg_w);
+
+    for (X1 = 0; X1 < XW; X1++, x++, PP += 8) {
+      UChar *R;
       UInt16 *P;
-      UChar  *C;
-      UInt32  *C2;
+      UChar *C;
+      UInt32 *C2;
       int no, i;
+
+      // Use bg_w for x wrapping (supports scrolling)
       x &= io.bg_w - 1;
+
+#ifdef N64
+      // Calculate BAT address for debugging
+      static int bat_addr_log = 0;
+      if (bat_addr_log < 10 && Y1 == 0 && X1 < 5) {
+        N64_LOG("BAT read: y=%d, x=%d, bg_w=%d, offset=%d (0x%04x)", y, x,
+                io.bg_w, (y * io.bg_w) + x, (y * io.bg_w) + x);
+        bat_addr_log++;
+      }
+#endif
+
       no = p_vram[x];
 
+#ifdef BIG_ENDIAN_SYSTEM
+      // ENDIANNESS FIX!
+      // VRAM is written as little-endian bytes (low byte first, high byte
+      // second) But we read it as UInt16* which on big-endian N64 byte-swaps
+      // the value! Example: ROM writes 0x1615 -> VRAM has [0x15][0x16]
+      //          N64 reads as UInt16* -> gets 0x1516 (WRONG!)
+      // Fix: Swap bytes back to get correct value
+      no = ((no & 0xFF) << 8) | ((no >> 8) & 0xFF);
+
+      static int endian_fix_log = 0;
+      if (endian_fix_log < 5 && Y1 == 0 && X1 < 3) {
+        N64_LOG("VRAM endian fix: raw=0x%04x, swapped=0x%04x, tile=%d, pal=%d",
+                p_vram[x], no, no & 0x7FF, no >> 12);
+        endian_fix_log++;
+      }
+#endif
+
       R = &Pal[(no >> 12) * 16];
+
+#ifdef N64
+      static int tile_log_count = 0;
+      if (tile_log_count < 10 && Y1 == 0 && X1 == 0) {
+        int pal_num = (no >> 12);
+        N64_LOG("Tile: no=0x%03x, pal=%d, R=Pal[%d], R[0]=%d, R[1]=%d",
+                no & 0x7FF, pal_num, pal_num * 16, R[0], R[1]);
+        tile_log_count++;
+      }
+
+      // BAT debugging - log BAT entries and background dimensions
+      static int bat_log_count = 0;
+      if (bat_log_count < 20 && Y1 == 0) {
+        int tile_index = no & 0x7FF;
+        int palette = (no >> 12);
+        N64_LOG("BAT[x=%d,y=%d]: entry=0x%04x, tile=%d, pal=%d, "
+                "bg_w=%d, bg_h=%d, ScrollX=%d, ScrollY=%d",
+                x, y, no, tile_index, palette, io.bg_w, io.bg_h, ScrollX,
+                ScrollY);
+        bat_log_count++;
+      }
+#endif
+
       no &= 0x7FF;
 
-# if 0 //LUDO: FOR_TEST
+#if 0 // LUDO: FOR_TEST
       if (vchange[no]) {
         vchange[no] = 0;
         plane2pixel (no);
       }
-# else
-      int idx  = no >> 3;
+#else
+      int idx = no >> 3;
       int mask = 1 << (no & 0x7);
       if (vchange[idx] & mask) {
         vchange[idx] &= ~mask;
-        plane2pixel (no);
+        plane2pixel(no);
       }
-# endif
+#endif
       C2 = ((UInt32 *)VRAM2) + (no * 8 + offset);
       C = VRAM + (no * 32 + offset * 2);
       P = PP;
-      for (i = 0; i < h; i++, P += XBUF_WIDTH, C += 2, C2++)
-      {
-              UInt32 L;
-              UChar J;
-              J = (C[0] | C[1] | C[16] | C[17]);
-              if (!J) continue;
-              L = *C2;
-              if (J & 0x80)
-                P[0] = PAL ((L >> 4) & 0xf);
-              if (J & 0x40)
-                P[1] = PAL ((L >> 12) & 0xf);
-              if (J & 0x20)
-                P[2] = PAL ((L >> 20) & 0xf);
-              if (J & 0x10)
-                P[3] = PAL ((L >> 28));
-              if (J & 0x08)
-                P[4] = PAL ((L) & 0xf);
-              if (J & 0x04)
-                P[5] = PAL ((L >> 8) & 0xf);
-              if (J & 0x02)
-                P[6] = PAL ((L >> 16) & 0xf);
-              if (J & 0x01)
-                P[7] = PAL ((L >> 24) & 0xf);
+      for (i = 0; i < h; i++, P += XBUF_WIDTH, C += 2, C2++) {
+        UInt32 L;
+        UChar J;
+        J = (C[0] | C[1] | C[16] | C[17]);
+        if (!J)
+          continue;
+        L = *C2;
+
+#ifdef N64
+        static int pixel_log_count = 0;
+        if (pixel_log_count < 5 && J) {
+          int c0 = (L >> 4) & 0xf;
+          printf("[N64] Pixel: L=0x%08x, c0=%d, R[c0]=%d, "
+                 "osd_pal[R[c0]]=0x%04x\\n",
+                 L, c0, R[c0], osd_pal[R[c0]]);
+          pixel_log_count++;
+        }
+#endif
+
+        if (J & 0x80)
+          P[0] = PAL((L >> 4) & 0xf);
+        if (J & 0x40)
+          P[1] = PAL((L >> 12) & 0xf);
+        if (J & 0x20)
+          P[2] = PAL((L >> 20) & 0xf);
+        if (J & 0x10)
+          P[3] = PAL((L >> 28));
+        if (J & 0x08)
+          P[4] = PAL((L) & 0xf);
+        if (J & 0x04)
+          P[5] = PAL((L >> 8) & 0xf);
+        if (J & 0x02)
+          P[6] = PAL((L >> 16) & 0xf);
+        if (J & 0x01)
+          P[7] = PAL((L >> 24) & 0xf);
       }
     }
     Line += h;
     PP += XBUF_WIDTH * h - XW * 8;
     offset = 0;
     h = Y2 - Line;
-    if (h > 8) h = 8;
+    if (h > 8)
+      h = 8;
   }
 }
 
-#define      V_FLIP      0x8000
-#define      H_FLIP      0x0800
-#define      SPBG      0x80
-#define      CGX      0x100
+#define V_FLIP 0x8000
+#define H_FLIP 0x0800
+#define SPBG 0x80
+#define CGX 0x100
 
 /*****************************************************************************
 
@@ -269,173 +335,167 @@ RefreshLine (int Y1, int Y2)
     Return: nothing
 
 *****************************************************************************/
-void
-PutSprite (UInt16 * P, UChar * C, UInt32 * C2, UChar * R, int h, int inc)
-{
+void PutSprite(UInt16 *P, UChar *C, UInt32 *C2, UChar *R, int h, int inc) {
   int i, J;
   UInt32 L;
-  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH)
-  {
-      J = ((UInt16 *) C)[0] | ((UInt16 *) C)[16] | ((UInt16 *) C)[32] | ((UInt16 *)C)[48];
-      if (!J) continue;
+  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH) {
+    J = (C[0] | (C[1] << 8)) | (C[32] | (C[33] << 8)) | (C[64] | (C[65] << 8)) |
+        (C[96] | (C[97] << 8));
+    if (!J)
+      continue;
 
-      L = C2[1];
-      if (J & 0x8000)
-      P[0] = PAL ((L >> 4) & 0xf);
-      if (J & 0x4000)
-      P[1] = PAL ((L >> 12) & 0xf);
-      if (J & 0x2000)
-      P[2] = PAL ((L >> 20) & 0xf);
-      if (J & 0x1000)
-      P[3] = PAL ((L >> 28));
-      if (J & 0x0800)
-      P[4] = PAL ((L) & 0xf);
-      if (J & 0x0400)
-      P[5] = PAL ((L >> 8) & 0xf);
-      if (J & 0x0200)
-      P[6] = PAL ((L >> 16) & 0xf);
-      if (J & 0x0100)
-      P[7] = PAL ((L >> 24) & 0xf);
+    L = C2[1];
+    if (J & 0x8000)
+      P[0] = PAL((L >> 4) & 0xf);
+    if (J & 0x4000)
+      P[1] = PAL((L >> 12) & 0xf);
+    if (J & 0x2000)
+      P[2] = PAL((L >> 20) & 0xf);
+    if (J & 0x1000)
+      P[3] = PAL((L >> 28));
+    if (J & 0x0800)
+      P[4] = PAL((L) & 0xf);
+    if (J & 0x0400)
+      P[5] = PAL((L >> 8) & 0xf);
+    if (J & 0x0200)
+      P[6] = PAL((L >> 16) & 0xf);
+    if (J & 0x0100)
+      P[7] = PAL((L >> 24) & 0xf);
 
-      L = C2[0];
-      if (J & 0x80)
-      P[8] = PAL ((L >> 4) & 0xf);
-      if (J & 0x40)
-      P[9] = PAL ((L >> 12) & 0xf);
-      if (J & 0x20)
-      P[10] = PAL ((L >> 20) & 0xf);
-      if (J & 0x10)
-      P[11] = PAL ((L >> 28));
-      if (J & 0x08)
-      P[12] = PAL ((L) & 0xf);
-      if (J & 0x04)
-      P[13] = PAL ((L >> 8) & 0xf);
-      if (J & 0x02)
-      P[14] = PAL ((L >> 16) & 0xf);
-      if (J & 0x01)
-      P[15] = PAL ((L >> 24) & 0xf);
+    L = C2[0];
+    if (J & 0x80)
+      P[8] = PAL((L >> 4) & 0xf);
+    if (J & 0x40)
+      P[9] = PAL((L >> 12) & 0xf);
+    if (J & 0x20)
+      P[10] = PAL((L >> 20) & 0xf);
+    if (J & 0x10)
+      P[11] = PAL((L >> 28));
+    if (J & 0x08)
+      P[12] = PAL((L) & 0xf);
+    if (J & 0x04)
+      P[13] = PAL((L >> 8) & 0xf);
+    if (J & 0x02)
+      P[14] = PAL((L >> 16) & 0xf);
+    if (J & 0x01)
+      P[15] = PAL((L >> 24) & 0xf);
   }
 }
 
-void
-PutSpriteHandleFull (UChar * P, UChar * C, UInt32 *C2, UChar * R, int h, int inc)
-{
+void PutSpriteHandleFull(UChar *P, UChar *C, UInt32 *C2, UChar *R, int h,
+                         int inc) {
   int i, J;
   UInt32 L;
-  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH)
-    {
+  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH) {
 
-      J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) | (C[96] + (C[97] << 8));
-      if (!J) continue;
-      if (J == 65535)
-      {
-        L = C2[1];
-        P[0] = PAL ((L >> 4) & 15);
-        P[1] = PAL ((L >> 12) & 15);
-        P[2] = PAL ((L >> 20) & 15);
-        P[3] = PAL ((L >> 28));
-        P[4] = PAL ((L) & 15);
-        P[5] = PAL ((L >> 8) & 15);
-        P[6] = PAL ((L >> 16) & 15);
-        P[7] = PAL ((L >> 24) & 15);
-        L = C2[0];
-        P[8] = PAL ((L >> 4) & 15);
-        P[9] = PAL ((L >> 12) & 15);
-        P[10] = PAL ((L >> 20) & 15);
-        P[11] = PAL ((L >> 28));
-        P[12] = PAL ((L) & 15);
-        P[13] = PAL ((L >> 8) & 15);
-        P[14] = PAL ((L >> 16) & 15);
-        P[15] = PAL ((L >> 24) & 15);
+    J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) |
+        (C[96] + (C[97] << 8));
+    if (!J)
+      continue;
+    if (J == 65535) {
+      L = C2[1];
+      P[0] = PAL((L >> 4) & 15);
+      P[1] = PAL((L >> 12) & 15);
+      P[2] = PAL((L >> 20) & 15);
+      P[3] = PAL((L >> 28));
+      P[4] = PAL((L) & 15);
+      P[5] = PAL((L >> 8) & 15);
+      P[6] = PAL((L >> 16) & 15);
+      P[7] = PAL((L >> 24) & 15);
+      L = C2[0];
+      P[8] = PAL((L >> 4) & 15);
+      P[9] = PAL((L >> 12) & 15);
+      P[10] = PAL((L >> 20) & 15);
+      P[11] = PAL((L >> 28));
+      P[12] = PAL((L) & 15);
+      P[13] = PAL((L >> 8) & 15);
+      P[14] = PAL((L >> 16) & 15);
+      P[15] = PAL((L >> 24) & 15);
 
-        return;
-      }
-
-      L = C2[1];            //sp2pixel(C+1);
-      if (J & 0x8000)
-      P[0] = PAL ((L >> 4) & 15);
-      if (J & 0x4000)
-      P[1] = PAL ((L >> 12) & 15);
-      if (J & 0x2000)
-      P[2] = PAL ((L >> 20) & 15);
-      if (J & 0x1000)
-      P[3] = PAL ((L >> 28));
-      if (J & 0x0800)
-      P[4] = PAL ((L) & 15);
-      if (J & 0x0400)
-      P[5] = PAL ((L >> 8) & 15);
-      if (J & 0x0200)
-      P[6] = PAL ((L >> 16) & 15);
-      if (J & 0x0100)
-      P[7] = PAL ((L >> 24) & 15);
-      L = C2[0];            //sp2pixel(C);
-      if (J & 0x80)
-      P[8] = PAL ((L >> 4) & 15);
-      if (J & 0x40)
-      P[9] = PAL ((L >> 12) & 15);
-      if (J & 0x20)
-      P[10] = PAL ((L >> 20) & 15);
-      if (J & 0x10)
-      P[11] = PAL ((L >> 28));
-      if (J & 0x08)
-      P[12] = PAL ((L) & 15);
-      if (J & 0x04)
-      P[13] = PAL ((L >> 8) & 15);
-      if (J & 0x02)
-      P[14] = PAL ((L >> 16) & 15);
-      if (J & 0x01)
-      P[15] = PAL ((L >> 24) & 15);
+      return;
     }
+
+    L = C2[1]; // sp2pixel(C+1);
+    if (J & 0x8000)
+      P[0] = PAL((L >> 4) & 15);
+    if (J & 0x4000)
+      P[1] = PAL((L >> 12) & 15);
+    if (J & 0x2000)
+      P[2] = PAL((L >> 20) & 15);
+    if (J & 0x1000)
+      P[3] = PAL((L >> 28));
+    if (J & 0x0800)
+      P[4] = PAL((L) & 15);
+    if (J & 0x0400)
+      P[5] = PAL((L >> 8) & 15);
+    if (J & 0x0200)
+      P[6] = PAL((L >> 16) & 15);
+    if (J & 0x0100)
+      P[7] = PAL((L >> 24) & 15);
+    L = C2[0]; // sp2pixel(C);
+    if (J & 0x80)
+      P[8] = PAL((L >> 4) & 15);
+    if (J & 0x40)
+      P[9] = PAL((L >> 12) & 15);
+    if (J & 0x20)
+      P[10] = PAL((L >> 20) & 15);
+    if (J & 0x10)
+      P[11] = PAL((L >> 28));
+    if (J & 0x08)
+      P[12] = PAL((L) & 15);
+    if (J & 0x04)
+      P[13] = PAL((L >> 8) & 15);
+    if (J & 0x02)
+      P[14] = PAL((L >> 16) & 15);
+    if (J & 0x01)
+      P[15] = PAL((L >> 24) & 15);
+  }
 }
 
-
-static void
-PutSpriteHflip (UInt16 * P, UChar * C, UInt32* C2, UChar * R, int h, int inc)
-{
+static void PutSpriteHflip(UInt16 *P, UChar *C, UInt32 *C2, UChar *R, int h,
+                           int inc) {
   int i, J;
   UInt32 L;
-  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH)
-    {
-      J =
-	(C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] +
-							 (C[65] << 8)) |
-	(C[96] + (C[97] << 8));
-      if (!J) continue;
-      L = C2[1];		//sp2pixel(C+1);
-      if (J & 0x8000)
-      P[15] = PAL ((L >> 4) & 15);
-      if (J & 0x4000)
-      P[14] = PAL ((L >> 12) & 15);
-      if (J & 0x2000)
-      P[13] = PAL ((L >> 20) & 15);
-      if (J & 0x1000)
-      P[12] = PAL ((L >> 28));
-      if (J & 0x0800)
-      P[11] = PAL ((L) & 15);
-      if (J & 0x0400)
-      P[10] = PAL ((L >> 8) & 15);
-      if (J & 0x0200)
-      P[9] = PAL ((L >> 16) & 15);
-      if (J & 0x0100)
-	P[8] = PAL ((L >> 24) & 15);
-      L = C2[0];		//sp2pixel(C);
-      if (J & 0x80)
-      P[7] = PAL ((L >> 4) & 15);
-      if (J & 0x40)
-      P[6] = PAL ((L >> 12) & 15);
-      if (J & 0x20)
-      P[5] = PAL ((L >> 20) & 15);
-      if (J & 0x10)
-      P[4] = PAL ((L >> 28));
-      if (J & 0x08)
-      P[3] = PAL ((L) & 15);
-      if (J & 0x04)
-      P[2] = PAL ((L >> 8) & 15);
-      if (J & 0x02)
-      P[1] = PAL ((L >> 16) & 15);
-      if (J & 0x01)
-      P[0] = PAL ((L >> 24) & 15);
-    }
+  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH) {
+    J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) |
+        (C[96] + (C[97] << 8));
+    if (!J)
+      continue;
+    L = C2[1]; // sp2pixel(C+1);
+    if (J & 0x8000)
+      P[15] = PAL((L >> 4) & 15);
+    if (J & 0x4000)
+      P[14] = PAL((L >> 12) & 15);
+    if (J & 0x2000)
+      P[13] = PAL((L >> 20) & 15);
+    if (J & 0x1000)
+      P[12] = PAL((L >> 28));
+    if (J & 0x0800)
+      P[11] = PAL((L) & 15);
+    if (J & 0x0400)
+      P[10] = PAL((L >> 8) & 15);
+    if (J & 0x0200)
+      P[9] = PAL((L >> 16) & 15);
+    if (J & 0x0100)
+      P[8] = PAL((L >> 24) & 15);
+    L = C2[0]; // sp2pixel(C);
+    if (J & 0x80)
+      P[7] = PAL((L >> 4) & 15);
+    if (J & 0x40)
+      P[6] = PAL((L >> 12) & 15);
+    if (J & 0x20)
+      P[5] = PAL((L >> 20) & 15);
+    if (J & 0x10)
+      P[4] = PAL((L >> 28));
+    if (J & 0x08)
+      P[3] = PAL((L) & 15);
+    if (J & 0x04)
+      P[2] = PAL((L >> 8) & 15);
+    if (J & 0x02)
+      P[1] = PAL((L >> 16) & 15);
+    if (J & 0x01)
+      P[0] = PAL((L >> 24) & 15);
+  }
 }
 
 /*****************************************************************************
@@ -455,289 +515,257 @@ PutSpriteHflip (UInt16 * P, UChar * C, UInt32* C2, UChar * R, int h, int inc)
 
 *****************************************************************************/
 
-
-void
-PutSpriteM (UInt16 * P, UChar * C, UInt32 * C2, UChar * R, int h, int inc,
-          UChar * M, UChar pr)
-{
+void PutSpriteM(UInt16 *P, UChar *C, UInt32 *C2, UChar *R, int h, int inc,
+                UChar *M, UChar pr) {
   int i, J;
   UInt32 L;
-  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH, M += XBUF_WIDTH)
-    {
-      J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) | (C[96] + (C[97] << 8));
-      if (!J) continue;
-      L = C2[1];
-      if ((J & 0x8000) && M[0] <= pr)
-      P[0] = PAL ((L >> 4) & 15);
-      if ((J & 0x4000) && M[1] <= pr)
-      P[1] = PAL ((L >> 12) & 15);
-      if ((J & 0x2000) && M[2] <= pr)
-      P[2] = PAL ((L >> 20) & 15);
-      if ((J & 0x1000) && M[3] <= pr)
-      P[3] = PAL ((L >> 28));
-      if ((J & 0x0800) && M[4] <= pr)
-      P[4] = PAL ((L) & 15);
-      if ((J & 0x0400) && M[5] <= pr)
-      P[5] = PAL ((L >> 8) & 15);
-      if ((J & 0x0200) && M[6] <= pr)
-      P[6] = PAL ((L >> 16) & 15);
-      if ((J & 0x0100) && M[7] <= pr)
-      P[7] = PAL ((L >> 24) & 15);
-      L = C2[0];
-      if ((J & 0x80) && M[8] <= pr)
-      P[8] = PAL ((L >> 4) & 15);
-      if ((J & 0x40) && M[9] <= pr)
-      P[9] = PAL ((L >> 12) & 15);
-      if ((J & 0x20) && M[10] <= pr)
-      P[10] = PAL ((L >> 20) & 15);
-      if ((J & 0x10) && M[11] <= pr)
-      P[11] = PAL ((L >> 28));
-      if ((J & 0x08) && M[12] <= pr)
-      P[12] = PAL ((L) & 15);
-      if ((J & 0x04) && M[13] <= pr)
-      P[13] = PAL ((L >> 8) & 15);
-      if ((J & 0x02) && M[14] <= pr)
-      P[14] = PAL ((L >> 16) & 15);
-      if ((J & 0x01) && M[15] <= pr)
-      P[15] = PAL ((L >> 24) & 15);
-    }
+  for (i = 0; i < h;
+       i++, C += inc, C2 += inc, P += XBUF_WIDTH, M += XBUF_WIDTH) {
+    J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) |
+        (C[96] + (C[97] << 8));
+    if (!J)
+      continue;
+    L = C2[1];
+    if ((J & 0x8000) && M[0] <= pr)
+      P[0] = PAL((L >> 4) & 15);
+    if ((J & 0x4000) && M[1] <= pr)
+      P[1] = PAL((L >> 12) & 15);
+    if ((J & 0x2000) && M[2] <= pr)
+      P[2] = PAL((L >> 20) & 15);
+    if ((J & 0x1000) && M[3] <= pr)
+      P[3] = PAL((L >> 28));
+    if ((J & 0x0800) && M[4] <= pr)
+      P[4] = PAL((L) & 15);
+    if ((J & 0x0400) && M[5] <= pr)
+      P[5] = PAL((L >> 8) & 15);
+    if ((J & 0x0200) && M[6] <= pr)
+      P[6] = PAL((L >> 16) & 15);
+    if ((J & 0x0100) && M[7] <= pr)
+      P[7] = PAL((L >> 24) & 15);
+    L = C2[0];
+    if ((J & 0x80) && M[8] <= pr)
+      P[8] = PAL((L >> 4) & 15);
+    if ((J & 0x40) && M[9] <= pr)
+      P[9] = PAL((L >> 12) & 15);
+    if ((J & 0x20) && M[10] <= pr)
+      P[10] = PAL((L >> 20) & 15);
+    if ((J & 0x10) && M[11] <= pr)
+      P[11] = PAL((L >> 28));
+    if ((J & 0x08) && M[12] <= pr)
+      P[12] = PAL((L) & 15);
+    if ((J & 0x04) && M[13] <= pr)
+      P[13] = PAL((L >> 8) & 15);
+    if ((J & 0x02) && M[14] <= pr)
+      P[14] = PAL((L >> 16) & 15);
+    if ((J & 0x01) && M[15] <= pr)
+      P[15] = PAL((L >> 24) & 15);
+  }
 }
 
-static void
-PutSpriteHflipM (UInt16 * P, UChar * C, UInt32 * C2, UChar * R, int h,
-             int inc, UChar * M, UChar pr)
-{
+static void PutSpriteHflipM(UInt16 *P, UChar *C, UInt32 *C2, UChar *R, int h,
+                            int inc, UChar *M, UChar pr) {
   int i, J;
   UInt32 L;
-  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH, M += XBUF_WIDTH)
-    {
-      J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) | (C[96] + (C[97] << 8));
-      if (!J) continue;
-      L = C2[1];
-      if ((J & 0x8000) && M[15] <= pr)
-      P[15] = PAL ((L >> 4) & 15);
-      if ((J & 0x4000) && M[14] <= pr)
-      P[14] = PAL ((L >> 12) & 15);
-      if ((J & 0x2000) && M[13] <= pr)
-      P[13] = PAL ((L >> 20) & 15);
-      if ((J & 0x1000) && M[12] <= pr)
-      P[12] = PAL ((L >> 28));
-      if ((J & 0x0800) && M[11] <= pr)
-      P[11] = PAL ((L) & 15);
-      if ((J & 0x0400) && M[10] <= pr)
-      P[10] = PAL ((L >> 8) & 15);
-      if ((J & 0x0200) && M[9] <= pr)
-      P[9] = PAL ((L >> 16) & 15);
-      if ((J & 0x0100) && M[8] <= pr)
-      P[8] = PAL ((L >> 24) & 15);
-      L = C2[0];
-      if ((J & 0x80) && M[7] <= pr)
-      P[7] = PAL ((L >> 4) & 15);
-      if ((J & 0x40) && M[6] <= pr)
-      P[6] = PAL ((L >> 12) & 15);
-      if ((J & 0x20) && M[5] <= pr)
-      P[5] = PAL ((L >> 20) & 15);
-      if ((J & 0x10) && M[4] <= pr)
-      P[4] = PAL ((L >> 28));
-      if ((J & 0x08) && M[3] <= pr)
-      P[3] = PAL ((L) & 15);
-      if ((J & 0x04) && M[2] <= pr)
-      P[2] = PAL ((L >> 8) & 15);
-      if ((J & 0x02) && M[1] <= pr)
-      P[1] = PAL ((L >> 16) & 15);
-      if ((J & 0x01) && M[0] <= pr)
-      P[0] = PAL ((L >> 24) & 15);
-    }
+  for (i = 0; i < h;
+       i++, C += inc, C2 += inc, P += XBUF_WIDTH, M += XBUF_WIDTH) {
+    J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) |
+        (C[96] + (C[97] << 8));
+    if (!J)
+      continue;
+    L = C2[1];
+    if ((J & 0x8000) && M[15] <= pr)
+      P[15] = PAL((L >> 4) & 15);
+    if ((J & 0x4000) && M[14] <= pr)
+      P[14] = PAL((L >> 12) & 15);
+    if ((J & 0x2000) && M[13] <= pr)
+      P[13] = PAL((L >> 20) & 15);
+    if ((J & 0x1000) && M[12] <= pr)
+      P[12] = PAL((L >> 28));
+    if ((J & 0x0800) && M[11] <= pr)
+      P[11] = PAL((L) & 15);
+    if ((J & 0x0400) && M[10] <= pr)
+      P[10] = PAL((L >> 8) & 15);
+    if ((J & 0x0200) && M[9] <= pr)
+      P[9] = PAL((L >> 16) & 15);
+    if ((J & 0x0100) && M[8] <= pr)
+      P[8] = PAL((L >> 24) & 15);
+    L = C2[0];
+    if ((J & 0x80) && M[7] <= pr)
+      P[7] = PAL((L >> 4) & 15);
+    if ((J & 0x40) && M[6] <= pr)
+      P[6] = PAL((L >> 12) & 15);
+    if ((J & 0x20) && M[5] <= pr)
+      P[5] = PAL((L >> 20) & 15);
+    if ((J & 0x10) && M[4] <= pr)
+      P[4] = PAL((L >> 28));
+    if ((J & 0x08) && M[3] <= pr)
+      P[3] = PAL((L) & 15);
+    if ((J & 0x04) && M[2] <= pr)
+      P[2] = PAL((L >> 8) & 15);
+    if ((J & 0x02) && M[1] <= pr)
+      P[1] = PAL((L >> 16) & 15);
+    if ((J & 0x01) && M[0] <= pr)
+      P[0] = PAL((L >> 24) & 15);
+  }
 }
 
-void
-PutSpriteMakeMask (UInt16 * P, UChar * C, UInt32 * C2, UChar * R, int h, int inc, UChar * M, UChar pr)
-{
+void PutSpriteMakeMask(UInt16 *P, UChar *C, UInt32 *C2, UChar *R, int h,
+                       int inc, UChar *M, UChar pr) {
   int i;
   UInt16 J;
   UInt32 L;
-  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH, M += XBUF_WIDTH)
-    {
-      J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) | (C[96] + (C[97] << 8));
-      if (!J) continue;
-      L = C2[1];
-      if (J & 0x8000)
-      {
-        P[0] = PAL ((L >> 4) & 15);
-        M[0] = pr;
-      }
-      if (J & 0x4000)
-      {
-        P[1] = PAL ((L >> 12) & 15);
-        M[1] = pr;
-      }
-      if (J & 0x2000)
-      {
-        P[2] = PAL ((L >> 20) & 15);
-        M[2] = pr;
-      }
-      if (J & 0x1000)
-      {
-        P[3] = PAL ((L >> 28));
-        M[3] = pr;
-      }
-      if (J & 0x0800)
-      {
-        P[4] = PAL ((L) & 15);
-        M[4] = pr;
-      }
-      if (J & 0x0400)
-      {
-        P[5] = PAL ((L >> 8) & 15);
-        M[5] = pr;
-      }
-      if (J & 0x0200)
-      {
-        P[6] = PAL ((L >> 16) & 15);
-        M[6] = pr;
-      }
-      if (J & 0x0100)
-      {
-        P[7] = PAL ((L >> 24) & 15);
-        M[7] = pr;
-      }
-      L = C2[0];
-      if (J & 0x80)
-      {
-        P[8] = PAL ((L >> 4) & 15);
-        M[8] = pr;
-      }
-      if (J & 0x40)
-      {
-        P[9] = PAL ((L >> 12) & 15);
-        M[9] = pr;
-      }
-      if (J & 0x20)
-      {
-        P[10] = PAL ((L >> 20) & 15);
-        M[10] = pr;
-      }
-      if (J & 0x10)
-      {
-        P[11] = PAL ((L >> 28));
-        M[11] = pr;
-      }
-      if (J & 0x08)
-      {
-        P[12] = PAL ((L) & 15);
-        M[12] = pr;
-      }
-      if (J & 0x04)
-      {
-        P[13] = PAL ((L >> 8) & 15);
-        M[13] = pr;
-      }
-      if (J & 0x02)
-      {
-        P[14] = PAL ((L >> 16) & 15);
-        M[14] = pr;
-      }
-      if (J & 0x01)
-      {
-        P[15] = PAL ((L >> 24) & 15);
-        M[15] = pr;
-      }
+  for (i = 0; i < h;
+       i++, C += inc, C2 += inc, P += XBUF_WIDTH, M += XBUF_WIDTH) {
+    J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) |
+        (C[96] + (C[97] << 8));
+    if (!J)
+      continue;
+    L = C2[1];
+    if (J & 0x8000) {
+      P[0] = PAL((L >> 4) & 15);
+      M[0] = pr;
     }
+    if (J & 0x4000) {
+      P[1] = PAL((L >> 12) & 15);
+      M[1] = pr;
+    }
+    if (J & 0x2000) {
+      P[2] = PAL((L >> 20) & 15);
+      M[2] = pr;
+    }
+    if (J & 0x1000) {
+      P[3] = PAL((L >> 28));
+      M[3] = pr;
+    }
+    if (J & 0x0800) {
+      P[4] = PAL((L) & 15);
+      M[4] = pr;
+    }
+    if (J & 0x0400) {
+      P[5] = PAL((L >> 8) & 15);
+      M[5] = pr;
+    }
+    if (J & 0x0200) {
+      P[6] = PAL((L >> 16) & 15);
+      M[6] = pr;
+    }
+    if (J & 0x0100) {
+      P[7] = PAL((L >> 24) & 15);
+      M[7] = pr;
+    }
+    L = C2[0];
+    if (J & 0x80) {
+      P[8] = PAL((L >> 4) & 15);
+      M[8] = pr;
+    }
+    if (J & 0x40) {
+      P[9] = PAL((L >> 12) & 15);
+      M[9] = pr;
+    }
+    if (J & 0x20) {
+      P[10] = PAL((L >> 20) & 15);
+      M[10] = pr;
+    }
+    if (J & 0x10) {
+      P[11] = PAL((L >> 28));
+      M[11] = pr;
+    }
+    if (J & 0x08) {
+      P[12] = PAL((L) & 15);
+      M[12] = pr;
+    }
+    if (J & 0x04) {
+      P[13] = PAL((L >> 8) & 15);
+      M[13] = pr;
+    }
+    if (J & 0x02) {
+      P[14] = PAL((L >> 16) & 15);
+      M[14] = pr;
+    }
+    if (J & 0x01) {
+      P[15] = PAL((L >> 24) & 15);
+      M[15] = pr;
+    }
+  }
 }
 
-static void
-PutSpriteHflipMakeMask (UInt16 * P, UChar * C, UInt32 * C2, UChar * R,
-                  int h, int inc, UChar * M, UChar pr)
-{
+static void PutSpriteHflipMakeMask(UInt16 *P, UChar *C, UInt32 *C2, UChar *R,
+                                   int h, int inc, UChar *M, UChar pr) {
   int i, J;
   UInt32 L;
-  for (i = 0; i < h; i++, C += inc, C2 += inc, P += XBUF_WIDTH, M += XBUF_WIDTH)
-    {
-      J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) | (C[96] + (C[97] << 8));
-      if (!J) continue;
-      L = C2[1];
-      if (J & 0x8000)
-      {
-        P[15] = PAL ((L >> 4) & 15);
-        M[15] = pr;
-      }
-      if (J & 0x4000)
-      {
-        P[14] = PAL ((L >> 12) & 15);
-        M[14] = pr;
-      }
-      if (J & 0x2000)
-      {
-        P[13] = PAL ((L >> 20) & 15);
-        M[13] = pr;
-      }
-      if (J & 0x1000)
-      {
-        P[12] = PAL ((L >> 28));
-        M[12] = pr;
-      }
-      if (J & 0x0800)
-      {
-        P[11] = PAL ((L) & 15);
-        M[11] = pr;
-      }
-      if (J & 0x0400)
-      {
-        P[10] = PAL ((L >> 8) & 15);
-        M[10] = pr;
-      }
-      if (J & 0x0200)
-      {
-        P[9] = PAL ((L >> 16) & 15);
-        M[9] = pr;
-      }
-      if (J & 0x0100)
-      {
-        P[8] = PAL ((L >> 24) & 15);
-        M[8] = pr;
-      }
-      L = C2[0];
-      if (J & 0x80)
-      {
-        P[7] = PAL ((L >> 4) & 15);
-        M[7] = pr;
-      }
-      if (J & 0x40)
-      {
-        P[6] = PAL ((L >> 12) & 15);
-        M[6] = pr;
-      }
-      if (J & 0x20)
-      {
-        P[5] = PAL ((L >> 20) & 15);
-        M[5] = pr;
-      }
-      if (J & 0x10)
-      {
-        P[4] = PAL ((L >> 28));
-        M[4] = pr;
-      }
-      if (J & 0x08)
-      {
-        P[3] = PAL ((L) & 15);
-        M[3] = pr;
-      }
-      if (J & 0x04)
-      {
-        P[2] = PAL ((L >> 8) & 15);
-        M[2] = pr;
-      }
-      if (J & 0x02)
-      {
-        P[1] = PAL ((L >> 16) & 15);
-        M[1] = pr;
-      }
-      if (J & 0x01)
-      {
-        P[0] = PAL ((L >> 24) & 15);
-        M[0] = pr;
-      }
+  for (i = 0; i < h;
+       i++, C += inc, C2 += inc, P += XBUF_WIDTH, M += XBUF_WIDTH) {
+    J = (C[0] + (C[1] << 8)) | (C[32] + (C[33] << 8)) | (C[64] + (C[65] << 8)) |
+        (C[96] + (C[97] << 8));
+    if (!J)
+      continue;
+    L = C2[1];
+    if (J & 0x8000) {
+      P[15] = PAL((L >> 4) & 15);
+      M[15] = pr;
     }
+    if (J & 0x4000) {
+      P[14] = PAL((L >> 12) & 15);
+      M[14] = pr;
+    }
+    if (J & 0x2000) {
+      P[13] = PAL((L >> 20) & 15);
+      M[13] = pr;
+    }
+    if (J & 0x1000) {
+      P[12] = PAL((L >> 28));
+      M[12] = pr;
+    }
+    if (J & 0x0800) {
+      P[11] = PAL((L) & 15);
+      M[11] = pr;
+    }
+    if (J & 0x0400) {
+      P[10] = PAL((L >> 8) & 15);
+      M[10] = pr;
+    }
+    if (J & 0x0200) {
+      P[9] = PAL((L >> 16) & 15);
+      M[9] = pr;
+    }
+    if (J & 0x0100) {
+      P[8] = PAL((L >> 24) & 15);
+      M[8] = pr;
+    }
+    L = C2[0];
+    if (J & 0x80) {
+      P[7] = PAL((L >> 4) & 15);
+      M[7] = pr;
+    }
+    if (J & 0x40) {
+      P[6] = PAL((L >> 12) & 15);
+      M[6] = pr;
+    }
+    if (J & 0x20) {
+      P[5] = PAL((L >> 20) & 15);
+      M[5] = pr;
+    }
+    if (J & 0x10) {
+      P[4] = PAL((L >> 28));
+      M[4] = pr;
+    }
+    if (J & 0x08) {
+      P[3] = PAL((L) & 15);
+      M[3] = pr;
+    }
+    if (J & 0x04) {
+      P[2] = PAL((L >> 8) & 15);
+      M[2] = pr;
+    }
+    if (J & 0x02) {
+      P[1] = PAL((L >> 16) & 15);
+      M[1] = pr;
+    }
+    if (J & 0x01) {
+      P[0] = PAL((L >> 24) & 15);
+      M[0] = pr;
+    }
+  }
 }
 
 /*****************************************************************************
@@ -745,14 +773,12 @@ PutSpriteHflipMakeMask (UInt16 * P, UChar * C, UInt32 * C2, UChar * R,
     Function: RefreshSpriteExact
 
     Description: draw all sprites between two lines, with the normal method
-    Parameters: int Y1, int Y2 (the 'ordonee' to draw between), UChar bg (do we draw fg or bg sprites)
-    Return: absolutly nothing
+    Parameters: int Y1, int Y2 (the 'ordonee' to draw between), UChar bg (do we
+draw fg or bg sprites) Return: absolutly nothing
 
 *****************************************************************************/
 
-void
-RefreshSpriteExact (int Y1, int Y2, UChar bg)
-{
+void RefreshSpriteExact(int Y1, int Y2, UChar bg) {
   int n;
   SPR *spr;
   static int usespbg = 0;
@@ -760,152 +786,137 @@ RefreshSpriteExact (int Y1, int Y2, UChar bg)
   /* TEST */
   Y2++;
 
-  spr = (SPR *) SPRAM + 63;
+  spr = (SPR *)SPRAM + 63;
 
   if (bg == 0)
     usespbg = 0;
 
-  for (n = 0; n < 64; n++, spr--)
-    {
-      int x, y, no, atr, inc, cgx, cgy;
-      UChar *R, *C;
-      UInt32 *C2;
-      int pos;
-      int h, t, i, j;
-      int y_sum;
-      int spbg;
+  for (n = 0; n < 64; n++, spr--) {
+    int x, y, no, atr, inc, cgx, cgy;
+    UChar *R, *C;
+    UInt32 *C2;
+    int pos;
+    int h, t, i, j;
+    int y_sum;
+    int spbg;
 
-      atr = spr->atr;
-      spbg = (atr >> 7) & 1;
-      if (spbg != bg)
-      continue;
-      y = (spr->y & 1023) - 64;
-      x = (spr->x & 1023) - 32;
-
-      no = spr->no & 2047;
-      // 4095 is for supergraphx only
-      // no = (unsigned int)(spr->no & 4095);
-
-#if defined(GFX_DEBUG)
-      /*
-         Log("Sprite 0x%02X : X = %d, Y = %d, atr = 0x%04X, no = 0x%03X\n",
-         n,
-         x,
-         y,
-         atr,
-         (unsigned long)no);
-       */
+#ifdef BIG_ENDIAN_SYSTEM
+    atr = ((spr->atr & 0xFF) << 8) | ((spr->atr >> 8) & 0xFF);
+    y = ((((spr->y & 0xFF) << 8) | ((spr->y >> 8) & 0xFF)) & 1023) - 64;
+    x = ((((spr->x & 0xFF) << 8) | ((spr->x >> 8) & 0xFF)) & 1023) - 32;
+    no = (((spr->no & 0xFF) << 8) | ((spr->no >> 8) & 0xFF)) & 2047;
+#else
+    atr = spr->atr;
+    y = (spr->y & 1023) - 64;
+    x = (spr->x & 1023) - 32;
+    no = spr->no & 2047;
 #endif
 
-      cgx = (atr >> 8) & 1;
-      cgy = (atr >> 12) & 3;
-      cgy |= cgy >> 1;
-      no = (no >> 1) & ~(cgy * 2 + cgx);
-      if (y >= Y2 || y + (cgy + 1) * 16 < Y1 || x >= FC_W
-        || x + (cgx + 1) * 16 < 0)
+    spbg = (atr >> 7) & 1;
+    if (spbg != bg)
+      continue;
+    // 4095 is for supergraphx only
+    // no = (unsigned int)(spr->no & 4095);
+
+#if defined(GFX_DEBUG)
+    /*
+       Log("Sprite 0x%02X : X = %d, Y = %d, atr = 0x%04X, no = 0x%03X\n",
+       n,
+       x,
+       y,
+       atr,
+       (unsigned long)no);
+     */
+#endif
+
+    cgx = (atr >> 8) & 1;
+    cgy = (atr >> 12) & 3;
+    cgy |= cgy >> 1;
+    no = (no >> 1) & ~(cgy * 2 + cgx);
+    if (y >= Y2 || y + (cgy + 1) * 16 < Y1 || x >= FC_W ||
+        x + (cgx + 1) * 16 < 0)
       continue;
 
-      R = &SPal[(atr & 15) * 16];
-      for (i = 0; i < cgy * 2 + cgx + 1; i++)
-      {
-# if 0 //LUDO: FOR_TEST
+    R = &SPal[(atr & 15) * 16];
+    for (i = 0; i < cgy * 2 + cgx + 1; i++) {
+#if 0 // LUDO: FOR_TEST
         if (vchanges[no + i]) {
             vchanges[no + i] = 0;
             sp2pixel (no + i);
           }
-# else
-        register int idx  = (no + i) >> 3;
-        register int mask = 1 << ((no + i) & 0x7);
-        if (vchanges[idx] & mask) {
-          vchanges[idx] &= ~mask;
-          sp2pixel (no + i);
-        }
-# endif
-        if (!cgx) i++;
+#else
+      register int idx = (no + i) >> 3;
+      register int mask = 1 << ((no + i) & 0x7);
+      if (vchanges[idx] & mask) {
+        vchanges[idx] &= ~mask;
+        sp2pixel(no + i);
       }
-      C = VRAM + (no * 128);
-      C2 = ((UInt32 *)VRAMS) + (no * 32);
-      pos = XBUF_WIDTH * (y + 0) + x;
-      inc = 2;
-      if (atr & V_FLIP)
-      {
-        inc = -2;
-        C += 15 * 2 + cgy * 256;
-        C2 += (15 * 2 + cgy * 64);
-      }
-      y_sum = 0;
-
-      for (i = 0; i <= cgy; i++)
-      {
-        t = Y1 - y - y_sum;
-        h = 16;
-        if (t > 0)
-          {
-            C += t * inc;
-            C2 += (t * inc);
-            h -= t;
-            pos += t * XBUF_WIDTH;
-          }
-        if (h > Y2 - y - y_sum)
-          h = Y2 - y - y_sum;
-        if (spbg == 0)
-          {
-            usespbg = 1;
-            if (atr & H_FLIP)
-            {
-              for (j = 0; j <= cgx; j++)
-                PutSpriteHflipMakeMask (osd_gfx_buffer + pos +
-                                  (cgx - j) * 16, C + j * 128,
-                                  C2 + j * 32, R, h, inc,
-                                  SPM + pos + (cgx - j) * 16, n);
-            }
-            else
-            {
-              for (j = 0; j <= cgx; j++)
-                PutSpriteMakeMask (osd_gfx_buffer + pos + (j) * 16,
-                               C + j * 128, C2 + j * 32, R, h,
-                               inc, SPM + pos + j * 16, n);
-            }
-          }
-        else if (usespbg)
-          {
-            if (atr & H_FLIP)
-            {
-              for (j = 0; j <= cgx; j++)
-                PutSpriteHflipM (osd_gfx_buffer + pos + (cgx - j) * 16,
-                             C + j * 128, C2 + j * 32, R, h, inc,
-                             SPM + pos + (cgx - j) * 16, n);
-            }
-            else
-            {
-              for (j = 0; j <= cgx; j++)
-                PutSpriteM (osd_gfx_buffer + pos + (j) * 16, C + j * 128,
-                        C2 + j * 32, R, h, inc,
-                        SPM + pos + j * 16, n);
-
-            }
-          }
-        else
-          {
-            if (atr & H_FLIP)
-            {
-              for (j = 0; j <= cgx; j++)
-                PutSpriteHflip (osd_gfx_buffer + pos + (cgx - j) * 16,
-                            C + j * 128, C2 + j * 32, R, h, inc);
-            }
-            else
-            {
-              for (j = 0; j <= cgx; j++)
-                PutSprite (osd_gfx_buffer + pos + (j) * 16, C + j * 128,
-                         C2 + j * 32, R, h, inc);
-            }
-          }
-        pos += h * XBUF_WIDTH;
-        C += h * inc + 16 * 7 * inc;
-        C2 += (h * inc + 16 * inc);
-        y_sum += 16;
-      }
+#endif
+      if (!cgx)
+        i++;
     }
+    C = VRAM + (no * 128);
+    C2 = ((UInt32 *)VRAMS) + (no * 32);
+    pos = XBUF_WIDTH * (y + 0) + x;
+    inc = 2;
+    if (atr & V_FLIP) {
+      inc = -2;
+      C += 15 * 2 + cgy * 256;
+      C2 += (15 * 2 + cgy * 64);
+    }
+    y_sum = 0;
+
+    for (i = 0; i <= cgy; i++) {
+      t = Y1 - y - y_sum;
+      h = 16;
+      if (t > 0) {
+        C += t * inc;
+        C2 += (t * inc);
+        h -= t;
+        pos += t * XBUF_WIDTH;
+      }
+      if (h > Y2 - y - y_sum)
+        h = Y2 - y - y_sum;
+      if (spbg == 0) {
+        usespbg = 1;
+        if (atr & H_FLIP) {
+          for (j = 0; j <= cgx; j++)
+            PutSpriteHflipMakeMask(osd_gfx_buffer + pos + (cgx - j) * 16,
+                                   C + j * 128, C2 + j * 32, R, h, inc,
+                                   SPM + pos + (cgx - j) * 16, n);
+        } else {
+          for (j = 0; j <= cgx; j++)
+            PutSpriteMakeMask(osd_gfx_buffer + pos + (j) * 16, C + j * 128,
+                              C2 + j * 32, R, h, inc, SPM + pos + j * 16, n);
+        }
+      } else if (usespbg) {
+        if (atr & H_FLIP) {
+          for (j = 0; j <= cgx; j++)
+            PutSpriteHflipM(osd_gfx_buffer + pos + (cgx - j) * 16, C + j * 128,
+                            C2 + j * 32, R, h, inc, SPM + pos + (cgx - j) * 16,
+                            n);
+        } else {
+          for (j = 0; j <= cgx; j++)
+            PutSpriteM(osd_gfx_buffer + pos + (j) * 16, C + j * 128,
+                       C2 + j * 32, R, h, inc, SPM + pos + j * 16, n);
+        }
+      } else {
+        if (atr & H_FLIP) {
+          for (j = 0; j <= cgx; j++)
+            PutSpriteHflip(osd_gfx_buffer + pos + (cgx - j) * 16, C + j * 128,
+                           C2 + j * 32, R, h, inc);
+        } else {
+          for (j = 0; j <= cgx; j++)
+            PutSprite(osd_gfx_buffer + pos + (j) * 16, C + j * 128, C2 + j * 32,
+                      R, h, inc);
+        }
+      }
+      pos += h * XBUF_WIDTH;
+      C += h * inc + 16 * 7 * inc;
+      C2 += (h * inc + 16 * inc);
+      y_sum += 16;
+    }
+  }
   return;
 }
 
@@ -922,32 +933,32 @@ extern char *sbuf[];
     Return: nothing
 
 *****************************************************************************/
-void
-RefreshScreen()
-{
-static UChar loc_cnt = 0;
+void RefreshScreen() {
+  static UChar loc_cnt = 0;
 
   hugo_render_update();
   psp_update_keys();
 
-  if (++loc_cnt & 0x1) {
-    UInt32 c = osd_pal[Pal[0]];
-    c = (c << 16) | c;
-    UInt32 *p = (UInt32 *)osd_gfx_buffer;
-    int height = io.screen_h;
-    int width  = io.screen_w >> 1;
-    while (height-- > 0) {
-      int len = width;
-      while (len-- > 0) *p++ = c;
-      p += (XBUF_WIDTH >> 1) - width;
-    }
-    p = (UInt32 *)SPM;
-    height = 60 * XBUF_WIDTH;
-    while (height-- > 0) *p++ = 0x0;
-    //memset (osd_gfx_buffer, Pal[0], 240 * XBUF_WIDTH * 2);
-    //memset (SPM, 0, 240 * XBUF_WIDTH);
+  // if (++loc_cnt & 0x1) {
+  UInt32 c = osd_pal[Pal[0]];
+  c = (c << 16) | c;
+  UInt32 *p = (UInt32 *)osd_gfx_buffer;
+  int height = io.screen_h;
+  int width = io.screen_w >> 1;
+  while (height-- > 0) {
+    int len = width;
+    while (len-- > 0)
+      *p++ = c;
+    p += (XBUF_WIDTH >> 1) - width;
   }
-# if 0
+  p = (UInt32 *)SPM;
+  height = 60 * XBUF_WIDTH;
+  while (height-- > 0)
+    *p++ = 0x0;
+  // memset (osd_gfx_buffer, Pal[0], 240 * XBUF_WIDTH * 2);
+  // memset (SPM, 0, 240 * XBUF_WIDTH);
+  // }
+#if 0
   memset (osd_gfx_buffer + MinLine * WIDTH, Pal[0],
         (MaxLine - MinLine) * WIDTH);
   memset (SPM + MinLine * WIDTH, 0, (MaxLine - MinLine) * WIDTH);

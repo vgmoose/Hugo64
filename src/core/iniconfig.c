@@ -16,12 +16,13 @@
 #include "iniconfig.h"
 #include "utils.h"
 
-#if !defined(WIN32) && !defined(SOLARIS) && !defined(NGC) && !defined(PSP)
+#if !defined(WIN32) && !defined(SOLARIS) && !defined(NGC) && !defined(PSP) &&  \
+    !defined(N64)
 #include <argp.h>
 #endif
 
-static int default_joy_mapping[J_MAX] = {0, 0, 0, 0,
-	0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1};
+static int default_joy_mapping[J_MAX] = {0, 0,  0,  0,  0,  0,  0,  0,  0,
+                                         0, -1, -1, -1, -1, -1, -1, -1, -1};
 
 //! Filename of the cd system rom
 char cdsystem_path[PATH_MAX];
@@ -41,8 +42,7 @@ const int config_ar_size_max = 2000;
 int config_ar_index = 0;
 // next entry where to insert variable / size of the config variable array
 
-typedef struct
-{
+typedef struct {
   char *section;
   char *variable;
   char *value;
@@ -51,180 +51,161 @@ typedef struct
 config_var *config_ar;
 // actual array toward the entries
 
+// Forward declaration
+void dispose_config(void);
 
-int
-config_var_cmp (const void *lhs, const void *rhs)
-{
+int config_var_cmp(const void *lhs, const void *rhs) {
   int section_cmp =
-    strcasecmp (((config_var *) lhs)->section, ((config_var *) rhs)->section);
+      strcasecmp(((config_var *)lhs)->section, ((config_var *)rhs)->section);
 
   if (section_cmp != 0)
     return section_cmp;
 
-  return strcasecmp (((config_var *) lhs)->variable,
-		  ((config_var *) rhs)->variable);
+  return strcasecmp(((config_var *)lhs)->variable,
+                    ((config_var *)rhs)->variable);
 }
 
-void
-set_config_file (const char *filename)
-{
-  strcpy (config_file_tmp, config_file);
-  strcpy (config_file, filename);
+void set_config_file(const char *filename) {
+  strcpy(config_file_tmp, config_file);
+  strcpy(config_file, filename);
 }
 
-void
-set_config_file_back (void)
-{
-  strcpy (config_file, config_file_tmp);
-}
+void set_config_file_back(void) { strcpy(config_file, config_file_tmp); }
 
-char
-init_config (void)
-{
+char init_config(void) {
   FILE *FCfgFile = NULL;
   char *pWrd = NULL;
   char *pRet;
   char *pTmp;
   char *section = NULL;
 
-  if (config_ar) dispose_config();
+  if (config_ar)
+    dispose_config();
 
   config_ar_index = 0;
-  config_ar = (config_var *) malloc (sizeof (config_var) * config_ar_size_max);
-  if (! config_ar) return 0;
+  config_ar = (config_var *)malloc(sizeof(config_var) * config_ar_size_max);
+  if (!config_ar)
+    return 0;
 
   /* open config file for reading */
-  if ((FCfgFile = fopen (config_file, "r")) != NULL)
-    {
-      do
-			{
-			  memset (sCfgFileLine, '\0', BUFSIZ);
-			  /* note.. line must NOT be a comment */
-			  pRet = fgets (sCfgFileLine, BUFSIZ, FCfgFile);
-    
-			  if (sCfgFileLine[0] == '#')
-			    continue;
-    
-			  if (sCfgFileLine[0] == '[')
-			    {
-			      int section_size;
-			      pWrd = strrchr (sCfgFileLine, ']');
-			      if (pWrd == NULL)	/* Badly formed section line */
-				      continue;
-    
-			      if (section != NULL)
-				      free (section);
-    
-			      section_size = pWrd - sCfgFileLine;
-			      section = (char *) malloc (section_size);
-			      strncpy (section, sCfgFileLine + 1, section_size - 1);
-			      section[section_size - 1] = '\0';
-			      continue;
-			    }
-    
-			  pWrd = strchr (sCfgFileLine, '=');
-			  if (pWrd == NULL)
-			    continue;
-    
-			  pTmp = strchr (pWrd, '\n');
-			  if (pTmp != NULL)
-			    *pTmp = '\0';
-    
-			  if (config_ar_index < config_ar_size_max)
-			    {
-			      config_ar[config_ar_index].section = (char *) strdup (section);
-    
-			      *pWrd = '\0';
-			      pTmp = pWrd - 1;
-			      while (*pTmp == '\t' || *pTmp == ' ') *(pTmp--) = '\0';
-			      config_ar[config_ar_index].variable = (char *) strdup (sCfgFileLine);
-    
-			      while (*pWrd == '\t' || *pWrd == ' ') pWrd++;
-			      config_ar[config_ar_index].value = (char *) strdup (pWrd + 1);
-    
-			      config_ar_index++;
-			    }
-    
-			}
-      while (pRet != NULL);
+  if ((FCfgFile = fopen(config_file, "r")) != NULL) {
+    do {
+      memset(sCfgFileLine, '\0', BUFSIZ);
+      /* note.. line must NOT be a comment */
+      pRet = fgets(sCfgFileLine, BUFSIZ, FCfgFile);
 
-      fclose (FCfgFile);
-    }
+      if (sCfgFileLine[0] == '#')
+        continue;
+
+      if (sCfgFileLine[0] == '[') {
+        int section_size;
+        pWrd = strrchr(sCfgFileLine, ']');
+        if (pWrd == NULL) /* Badly formed section line */
+          continue;
+
+        if (section != NULL)
+          free(section);
+
+        section_size = pWrd - sCfgFileLine;
+        section = (char *)malloc(section_size);
+        strncpy(section, sCfgFileLine + 1, section_size - 1);
+        section[section_size - 1] = '\0';
+        continue;
+      }
+
+      pWrd = strchr(sCfgFileLine, '=');
+      if (pWrd == NULL)
+        continue;
+
+      pTmp = strchr(pWrd, '\n');
+      if (pTmp != NULL)
+        *pTmp = '\0';
+
+      if (config_ar_index < config_ar_size_max) {
+        config_ar[config_ar_index].section = (char *)strdup(section);
+
+        *pWrd = '\0';
+        pTmp = pWrd - 1;
+        while (*pTmp == '\t' || *pTmp == ' ')
+          *(pTmp--) = '\0';
+        config_ar[config_ar_index].variable = (char *)strdup(sCfgFileLine);
+
+        while (*pWrd == '\t' || *pWrd == ' ')
+          pWrd++;
+        config_ar[config_ar_index].value = (char *)strdup(pWrd + 1);
+
+        config_ar_index++;
+      }
+
+    } while (pRet != NULL);
+
+    fclose(FCfgFile);
+  }
 
   if (section != NULL)
-    free (section);
+    free(section);
 
-  qsort (config_ar, config_ar_index, sizeof (config_var), config_var_cmp);
+  qsort(config_ar, config_ar_index, sizeof(config_var), config_var_cmp);
 
   return 1;
 }
 
-
-void
-dispose_config (void)
-{
+void dispose_config(void) {
   int index;
 
-  for (index = 0; index < config_ar_index; index++)
-    {
-      if (config_ar[index].section) free (config_ar[index].section);
-      if (config_ar[index].variable) free (config_ar[index].variable);
-      if (config_ar[index].value)   free (config_ar[index].value);
-    }
+  for (index = 0; index < config_ar_index; index++) {
+    if (config_ar[index].section)
+      free(config_ar[index].section);
+    if (config_ar[index].variable)
+      free(config_ar[index].variable);
+    if (config_ar[index].value)
+      free(config_ar[index].value);
+  }
 
-  free (config_ar);
+  free(config_ar);
   config_ar = 0;
   config_ar_index = 0;
 }
 
-
-char *
-get_config_var (char *section, char *variable)
-{
+char *get_config_var(char *section, char *variable) {
   config_var key, *result;
-  if (! config_ar) return NULL;
+  if (!config_ar)
+    return NULL;
 
   key.section = section;
   key.variable = variable;
 
-  result = bsearch (&key, config_ar, config_ar_index, sizeof (config_var), config_var_cmp);
+  result = bsearch(&key, config_ar, config_ar_index, sizeof(config_var),
+                   config_var_cmp);
 
-  if (result != NULL)
-    {
-      strcpy (temp_result, result->value);
-      return temp_result;
-    }
+  if (result != NULL) {
+    strcpy(temp_result, result->value);
+    return temp_result;
+  }
   return NULL;
 }
-
 
 #if !defined(ALLEGRO)
 
 // Let's redefine the old allegro parsing function
 
-int
-get_config_int (char *section, char *keyword, int default_value)
-{
-  char *p = get_config_var (section, keyword);
+int get_config_int(char *section, char *keyword, int default_value) {
+  char *p = get_config_var(section, keyword);
   if (p == NULL)
     return default_value;
-  return atoi (p);
+  return atoi(p);
 }
 
-char *
-get_config_string (char *section, char *keyword, char *default_value)
-{
-  char *p = get_config_var (section, keyword);
+char *get_config_string(char *section, char *keyword, char *default_value) {
+  char *p = get_config_var(section, keyword);
 
   return (p == NULL ? default_value : p);
 }
 
 #endif
 
-void
-read_joy_mapping (void)
-{
-# if 0 //LUDO: TO_BE_DONE !
+void read_joy_mapping(void) {
+#if 0 // LUDO: TO_BE_DONE !
   char tmp_str[10], tmp_str2[10], section_name[10];
   unsigned char x, y, z;
   unsigned short temp_val;
@@ -273,13 +254,11 @@ read_joy_mapping (void)
     }
 
   Log ("End of joypad mapping\n\n");
-# endif
+#endif
 }
 
-char
-set_arg (char nb_arg, const char *val)
-{
-# if 0 //LUDO: TO_BE_DONE !
+char set_arg(char nb_arg, const char *val) {
+#if 0 // LUDO: TO_BE_DONE !
 
   if (!val)
     {
@@ -379,10 +358,12 @@ set_arg (char nb_arg, const char *val)
       Log ("Unrecognize option : %c\n", nb_arg);
       return 1;
     }
-# endif
+#endif
+  return 0; /* No error if not handled */
 }
 
-#if !defined(WIN32) && !defined(SOLARIS) && !defined(NGC) && !defined(PSP)
+#if !defined(WIN32) && !defined(SOLARIS) && !defined(NGC) && !defined(PSP) &&  \
+    !defined(N64)
 
 //! program header for GNU argp function
 const char *argp_program_version = "Hu-Go! 2.12";
@@ -391,51 +372,48 @@ const char *argp_program_version = "Hu-Go! 2.12";
 const char *argp_program_bug_address = "<zeograd@zeograd.com>";
 
 //! Program documentation
-static char doc[] =
-  "hugo -- a program to play pc engine games (roms, cds and various kind of dumps)";
+static char doc[] = "hugo -- a program to play pc engine games (roms, cds and "
+                    "various kind of dumps)";
 
 //! A description of the arguments we accept
 static char args_doc[] = "<rom filename> <BRAM filename>";
 
 //! The options we understand
 static struct argp_option options[] = {
-  {"aspect-ratio", 'a', "0/1", OPTION_ARG_OPTIONAL,
-   "Keep aspect ratio of pc engine in fullscreen mode (default is 0)"},
-  {"cd-emulation", 'c', "<CD emulation level>", 0,
-   "CD emulation mode (default is 0, rom only)"},
-  {"debug-startup", 'd', "0/1", OPTION_ARG_OPTIONAL,
-   "Launch debugger on startup (default is 0)"},
-  {"eagle", 'e', "0/1", OPTION_ARG_OPTIONAL,
-   "Use eagle mode for rendering, if available (default is 0)"},
-  {"fullscreen", 'f', "0/1", OPTION_ARG_OPTIONAL,
-   "Start game in fullscreen (default is 0)"},
-  {"cd-device", 'i', "<CD device>", 0,
-   "CD device to use (if CD emulation mode = 1, default is /dev/cdrom)"},
-  {"no-bios-hooking", 'm', "0/1", OPTION_ARG_OPTIONAL,
-   "No hard bios hooking (slower but more compatible, default is 0)"},
-  {"overlay", 'o', "0/1", OPTION_ARG_OPTIONAL,
-   "Use hardware scaling mode for rendering, if available (default is 0)"},
+    {"aspect-ratio", 'a', "0/1", OPTION_ARG_OPTIONAL,
+     "Keep aspect ratio of pc engine in fullscreen mode (default is 0)"},
+    {"cd-emulation", 'c', "<CD emulation level>", 0,
+     "CD emulation mode (default is 0, rom only)"},
+    {"debug-startup", 'd', "0/1", OPTION_ARG_OPTIONAL,
+     "Launch debugger on startup (default is 0)"},
+    {"eagle", 'e', "0/1", OPTION_ARG_OPTIONAL,
+     "Use eagle mode for rendering, if available (default is 0)"},
+    {"fullscreen", 'f', "0/1", OPTION_ARG_OPTIONAL,
+     "Start game in fullscreen (default is 0)"},
+    {"cd-device", 'i', "<CD device>", 0,
+     "CD device to use (if CD emulation mode = 1, default is /dev/cdrom)"},
+    {"no-bios-hooking", 'm', "0/1", OPTION_ARG_OPTIONAL,
+     "No hard bios hooking (slower but more compatible, default is 0)"},
+    {"overlay", 'o', "0/1", OPTION_ARG_OPTIONAL,
+     "Use hardware scaling mode for rendering, if available (default is 0)"},
 #if defined(ENABLE_NETPLAY)
-  {"netplay", 'n', "<server ip or hostname>", 0,
-   "Enable Netplay and set server name"},
+    {"netplay", 'n', "<server ip or hostname>", 0,
+     "Enable Netplay and set server name"},
 #endif
-  {"stereo", 's', "0/1", OPTION_ARG_OPTIONAL,
-   "Render sound in stereo (default is 0)"},
-  {"scanline", 'S', "0/1", OPTION_ARG_OPTIONAL,
-   "Use scanline mode for rendering, if available (default is 0)"},
-  {"us-decryption", 'u', "0/1", OPTION_ARG_OPTIONAL,
-   "Decrypt roms using the US -> JAP decryption algorythm (default is 0)"},
-  {"tracks-number", 't', "<track number>", 0,
-   "Number of tracks when emulating a single iso (default is 22)"},
-  {"window-size", 'w', "<zoom factor>", 0,
-   "Zoom factor when in windowed mode (Between 1 and 4, default is 1)"},
-  {0}
-};
+    {"stereo", 's', "0/1", OPTION_ARG_OPTIONAL,
+     "Render sound in stereo (default is 0)"},
+    {"scanline", 'S', "0/1", OPTION_ARG_OPTIONAL,
+     "Use scanline mode for rendering, if available (default is 0)"},
+    {"us-decryption", 'u', "0/1", OPTION_ARG_OPTIONAL,
+     "Decrypt roms using the US -> JAP decryption algorythm (default is 0)"},
+    {"tracks-number", 't', "<track number>", 0,
+     "Number of tracks when emulating a single iso (default is 22)"},
+    {"window-size", 'w', "<zoom factor>", 0,
+     "Zoom factor when in windowed mode (Between 1 and 4, default is 1)"},
+    {0}};
 
-static error_t
-parse_opt (int key, char *arg, struct argp_state *state)
-{
-# if 0 //LUDO: TO_BE_DONE !
+static error_t parse_opt(int key, char *arg, struct argp_state *state) {
+#if 0 // LUDO: TO_BE_DONE !
   switch (key)
     {
     case 'a':
@@ -544,83 +522,68 @@ parse_opt (int key, char *arg, struct argp_state *state)
       return ARGP_ERR_UNKNOWN;
     }
   return 0;
-# endif
+#endif
 }
 
 //! Our argp parser
-static struct argp argp = { options, parse_opt, args_doc, doc };
+static struct argp argp = {options, parse_opt, args_doc, doc};
 
 #endif
 
-void
-parse_commandline (int argc, char **argv)
-{
-  char next_arg, i, arg_error = 0;
+void parse_commandline(int argc, char **argv) {
+  char next_arg, arg_error = 0;
+  int i;
 
-  Log ("--[ PARSING COMMAND LINE ]--------------------------\n");
+  Log("--[ PARSING COMMAND LINE ]--------------------------\n");
 
-#if !defined(WIN32) && !defined(SOLARIS) && !defined(NGC) && !defined(PSP)
-  argp_parse (&argp, argc, argv, 0, 0, &option);
+#if !defined(WIN32) && !defined(SOLARIS) && !defined(NGC) && !defined(PSP) &&  \
+    !defined(N64)
+  argp_parse(&argp, argc, argv, 0, 0, &option);
 #else
   next_arg = 0;
   for (i = 1; i < argc; i++)
-    if (!next_arg)
-      {
-	if (argv[i][0] == '-')
-	  {
-	    if (strlen (argv[i]) == 2)
-	      {
-		switch (argv[i][1])
-		  {
-		  default:
-		    next_arg = argv[i][1];
-		    break;
-		  }
-	      }
-	    else
-	      arg_error |= set_arg (argv[i][1], (char *) &argv[i][2]);
-	  }
-	else
-	  {
-	    if (!cart_name[0])
-	      {
-		strcpy (cart_name, argv[i]);
-		Log ("Setting card name to %s\n", cart_name);
-		{
-		  int x;
-		  for (x = 0; x < strlen (cart_name); x++)
-		    if (cart_name[x] == '\\')
-		      cart_name[x] = '/';
-		}
-	      }
-	    else if (!bmdefault)
-	      {
-		Log ("Setting backup mem file name to %s\n", argv[i]);
-		bmdefault = argv[i];
-	      }
-	    else
-	      {
-		Log ("Unrecognized option : %s\n", argv[i]);
-		arg_error = 1;
-	      };
-	  }
+    if (!next_arg) {
+      if (argv[i][0] == '-') {
+        if (strlen(argv[i]) == 2) {
+          switch (argv[i][1]) {
+          default:
+            next_arg = argv[i][1];
+            break;
+          }
+        } else
+          arg_error |= set_arg(argv[i][1], (char *)&argv[i][2]);
+      } else {
+        if (!cart_name[0]) {
+          strcpy(cart_name, argv[i]);
+          Log("Setting card name to %s\n", cart_name);
+          {
+            int x;
+            for (x = 0; x < strlen(cart_name); x++)
+              if (cart_name[x] == '\\')
+                cart_name[x] = '/';
+          }
+        } else if (!bmdefault) {
+          Log("Setting backup mem file name to %s\n", argv[i]);
+          bmdefault = argv[i];
+        } else {
+          Log("Unrecognized option : %s\n", argv[i]);
+          arg_error = 1;
+        };
       }
-    else
-      {
-	arg_error |= set_arg (next_arg, argv[i]);
-	next_arg = 0;
-      }
-
-  if (next_arg)
-    {
-      Log ("No value for last arg : %c\n", next_arg);
+    } else {
+      arg_error |= set_arg(next_arg, argv[i]);
       next_arg = 0;
-      arg_error = 1;
-    };
+    }
+
+  if (next_arg) {
+    Log("No value for last arg : %c\n", next_arg);
+    next_arg = 0;
+    arg_error = 1;
+  };
 
 #endif
 
-  Log ("End of parsing command line\n");
+  Log("End of parsing command line\n");
 
   video_driver = 0;
 
@@ -630,10 +593,8 @@ parse_commandline (int argc, char **argv)
     video_driver = 2;
 }
 
-void
-parse_INIfile_raw ()
-{
-# if 0 //LUDO: TO_BE_DONE !
+void parse_INIfile_raw() {
+#if 0 // LUDO: TO_BE_DONE !
 #ifdef MSDOS
   char x;
 #endif
@@ -817,13 +778,11 @@ parse_INIfile_raw ()
        option.want_television_size_emulation);
 
   Log ("End of parsing INI file\n\n");
-# endif
+#endif
 }
 
-void
-parse_INIfile ()
-{
-# if 0 //LUDO: TO_BE_DONE
+void parse_INIfile() {
+#if 0 // LUDO: TO_BE_DONE
   Log ("--[ PARSING INI FILE ]------------------------------\n");
 
 #ifndef LINUX
@@ -854,56 +813,47 @@ parse_INIfile ()
   parse_INIfile_raw ();
 
   dispose_config ();
-# endif
-
+#endif
 }
 
-void
-set_config_var_str (char *section, char *name, char *value)
-{
+void set_config_var_str(char *section, char *name, char *value) {
   config_var key, *result;
-  if (! config_ar) return;
+  if (!config_ar)
+    return;
 
 #if !defined(FINAL_RELEASE)
-  printf ("Setting [%s] %s to %s\n", section, name, value);
+  printf("Setting [%s] %s to %s\n", section, name, value);
 #endif
 
   key.section = section;
   key.variable = name;
 
-  result =
-    bsearch (&key, config_ar, config_ar_index, sizeof (config_var),
-	     config_var_cmp);
+  result = bsearch(&key, config_ar, config_ar_index, sizeof(config_var),
+                   config_var_cmp);
 
-  if (result != NULL)
-    {
-      free (result->value);
-      result->value = strdup (value);
-      return;
-    }
+  if (result != NULL) {
+    free(result->value);
+    result->value = strdup(value);
+    return;
+  }
 
-  if (config_ar_index < config_ar_size_max)
-    {
+  if (config_ar_index < config_ar_size_max) {
 
-      config_ar[config_ar_index].section = strdup (section);
-      config_ar[config_ar_index].variable = strdup (name);
-      config_ar[config_ar_index].value = strdup (value);
+    config_ar[config_ar_index].section = strdup(section);
+    config_ar[config_ar_index].variable = strdup(name);
+    config_ar[config_ar_index].value = strdup(value);
 
-      config_ar_index++;
+    config_ar_index++;
 
-    }
-  else
-    {
+  } else {
 
-      Log ("Couldn't set [%s]%s to %sn bit enough internal space\n", section, name, value);
-
-    }
+    Log("Couldn't set [%s]%s to %sn bit enough internal space\n", section, name,
+        value);
+  }
 }
 
-void
-set_config_var_int (char *section, char *name, int value)
-{
+void set_config_var_int(char *section, char *name, int value) {
   char temp_string[10];
-  snprintf (temp_string, 10, "%d", value);
-  set_config_var_str (section, name, temp_string);
+  snprintf(temp_string, 10, "%d", value);
+  set_config_var_str(section, name, temp_string);
 }

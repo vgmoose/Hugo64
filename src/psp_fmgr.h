@@ -16,28 +16,29 @@
  *  Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
-# ifndef _PSP_FMGR_H_
-# define _PSP_FMGR_H_
-# ifdef __cplusplus
+#ifndef _PSP_FMGR_H_
+#define _PSP_FMGR_H_
+#ifdef __cplusplus
 extern "C" {
-# endif
+#endif
 
-# define PSP_FMGR_MAX_PATH    512
-# define PSP_FMGR_MAX_NAME    256
-# define PSP_FMGR_MAX_ENTRY  2048
+#define PSP_FMGR_MAX_PATH 512
+#define PSP_FMGR_MAX_NAME 256
+#define PSP_FMGR_MAX_ENTRY 2048
 
-# define FMGR_FORMAT_ROM   1
-# define FMGR_FORMAT_CD    2
-# define FMGR_FORMAT_KBD   3
-# define FMGR_FORMAT_JOY   4
-# define FMGR_FORMAT_CHT   5
-# define FMGR_FORMAT_ZIP   6
-# define FMGR_FORMAT_SET   7
+#define FMGR_FORMAT_ROM 1
+#define FMGR_FORMAT_CD 2
+#define FMGR_FORMAT_KBD 3
+#define FMGR_FORMAT_JOY 4
+#define FMGR_FORMAT_CHT 5
+#define FMGR_FORMAT_ZIP 6
+#define FMGR_FORMAT_SET 7
 
-  extern int psp_fmgr_menu(int format);
-  extern int psp_fmgr_getExtId(const char *szFilePath);
-# ifdef __cplusplus
+extern int psp_fmgr_menu(int format);
+extern int psp_fmgr_getExtId(const char *szFilePath);
+extern int psp_fmgr_get_dir_list(char *basedir, int dirmax, char **dirname);
+#ifdef __cplusplus
 }
-# endif
+#endif
 
-# endif
+#endif

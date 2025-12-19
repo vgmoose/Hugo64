@@ -7,7 +7,7 @@
 #define _MP3PLAYER_H_
 
 #include <mad.h>
-//#include "../../codec.h"
+// #include "../../codec.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -15,32 +15,34 @@ extern "C" {
 
 //  Function prototypes for public functions
 //    void MP3setStubs(codecStubs * stubs);
-struct MP3Info
-{
-	int fileSize;
-	char layer[10];
-	int kbit;
-	long hz;
-	char mode[50];
-	char emphasis[10];
-	mad_timer_t length;
-	char strLength[10];
-	int frames;
+struct MP3Info {
+  int fileSize;
+  char layer[10];
+  int kbit;
+  long hz;
+  char mode[50];
+  char emphasis[10];
+  mad_timer_t length;
+  char strLength[10];
+  int frames;
 };
 
-//private functions
-    void MP3_Init();
-    int MP3_Play();
-    void MP3_Pause();
-    int MP3_Stop();
-    void MP3_End();
-    void MP3_FreeTune();
-    int MP3_Load(char *filename);
-    void MP3_GetTimeString(char *dest);
-    int MP3_EndOfStream();
-	struct MP3Info MP3_GetInfo();
-	int MP3_GetStatus();
-	int MP3_GetPercentace();
+// private functions
+void MP3_Init();
+int MP3_Play();
+void MP3_Pause();
+int MP3_Stop();
+void MP3_End();
+void MP3_FreeTune();
+int MP3_Load(char *filename);
+void MP3_GetTimeString(char *dest);
+int MP3_EndOfStream();
+struct MP3Info MP3_GetInfo();
+int MP3_GetStatus();
+int MP3_GetPercentace();
+int MP3Callback(void *_buf2, unsigned int numSamples, void *pdata);
+int psp_mp3_play_file(char *filename, int repeat);
+void psp_mp3_reset(void);
 #ifdef __cplusplus
 }
 #endif

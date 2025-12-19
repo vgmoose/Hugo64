@@ -8,17 +8,17 @@
 
 /* Header */
 
-#include <malloc.h>
-#include "utils.h"
 #include "sound.h"
+#include "utils.h"
+#include <stdlib.h>
 
 /* Variables definition */
 
 UChar sound_driver = 1;
-// 0 =-¯ No sound driver
-// 1 =-¯ Allegro sound driver
-// 2 =-¯ Seal sound driver
-// 3 =-¯ SDL/SDL_Mixer driver
+// 0 =-Â¯ No sound driver
+// 1 =-Â¯ Allegro sound driver
+// 2 =-Â¯ Seal sound driver
+// 3 =-Â¯ SDL/SDL_Mixer driver
 
 char MP3_playing = 0;
 // is MP3 playing ?
@@ -44,22 +44,17 @@ UInt32 AdpcmFilledBuf = 0;
 // Size (in nibbles) of adpcm buf that has been filled with new data
 
 /* Functions definition */
-int InitSound(void)
-{
+int InitSound(void) {
   silent = 0;
 
   for (silent = 0; silent < 6; silent++) {
-    sbuf[silent] = (char *) calloc(sizeof(char), 2*SBUF_SIZE_BYTE);
+    sbuf[silent] = (char *)calloc(sizeof(char), 2 * SBUF_SIZE_BYTE);
   }
 
   return 0;
 }
 
-void
-TrashSound (void)		/* Shut down sound  */
-{
-}
+void TrashSound(void) /* Shut down sound  */
+{}
 
 /* TODO : doesn't support repeat mode for now */
-
-

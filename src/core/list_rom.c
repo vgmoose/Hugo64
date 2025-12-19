@@ -1,12 +1,13 @@
 #include "list_rom.h"
 #include "utils.h"
+#define MAX_INPUT 255
 
 #if defined(LINUX)
-  #include "linux/limits.h"
+#include "linux/limits.h"
 #endif
 
 #if defined(WIN32)
-  #include "windef.h"
+#include "windef.h"
 #endif
 
 struct pce_rom_info *pce_romlist = NULL;
@@ -9672,14 +9673,12 @@ ROM_TYPE ROM_LIST[NB_ROM] = {
 
 #endif
 
-unsigned long
-filesize (FILE * F)
-{
+unsigned long filesize(FILE *F) {
   unsigned long old_pos, end;
-  fgetpos (F, (fpos_t *) &old_pos);
-  fseek (F, 0, SEEK_END);
-  fgetpos (F, (fpos_t *) &end);
-  fseek (F, old_pos, SEEK_SET);
+  fgetpos(F, (fpos_t *)&old_pos);
+  fseek(F, 0, SEEK_END);
+  fgetpos(F, (fpos_t *)&end);
+  fseek(F, old_pos, SEEK_SET);
   return end;
 }
 
@@ -9706,82 +9705,77 @@ unsigned long pack_filesize(PACKFILE *F)
    }
 */
 
-UInt32 CRC_file (char *name)
-{
-  FILE *F = fopen (name, "rb");
+UInt32 CRC_file(char *name) {
+  FILE *F = fopen(name, "rb");
   UChar *tmp_data;
   UInt32 taille, index, CRC = -1, true_size;
 
   if (!F)
     return -1;
 
-  taille = filesize (F);
+  taille = filesize(F);
   true_size = taille & 0xFFFFF000;
-  if (taille & 0x0FFF)
-    {
-      //fprintf(stderr,"HEADER OF 0X%X BYTES\n",taille & 0x0FFF);
-      fseek (F, taille & 0x0FFF, SEEK_SET);
-    }
-  if (!(tmp_data = (unsigned char *) (malloc (true_size))))
-    exit (-1);
-  fread (tmp_data, true_size, 1, F);
-  for (index = 0; index < true_size; index++)
-    {
-      tmp_data[index] ^= CRC;
-      CRC >>= 8;
-      CRC ^= TAB_CONST[tmp_data[index]];
-    }
-  free (tmp_data);
+  if (taille & 0x0FFF) {
+    // fprintf(stderr,"HEADER OF 0X%X BYTES\n",taille & 0x0FFF);
+    fseek(F, taille & 0x0FFF, SEEK_SET);
+  }
+  if (!(tmp_data = (unsigned char *)(malloc(true_size))))
+    exit(-1);
+  fread(tmp_data, true_size, 1, F);
+  for (index = 0; index < true_size; index++) {
+    tmp_data[index] ^= CRC;
+    CRC >>= 8;
+    CRC ^= TAB_CONST[tmp_data[index]];
+  }
+  free(tmp_data);
   CRC = ~CRC;
-//      fprintf(stderr,"CRC = 0X%lX\n",CRC);
-  fclose (F);
+  //      fprintf(stderr,"CRC = 0X%lX\n",CRC);
+  fclose(F);
   return CRC;
 }
 
-static
-void pce_build_romlist_fail(FILE *rlf, int entry)
-{
-# if ! defined(PSP)
+static void pce_build_romlist_fail(FILE *rlf, int entry) {
+#if !defined(PSP)
   fprintf(stdout, "Error in entry %d of roms.db\n", entry + 1);
   pce_romlist_size = entry;
   fclose(rlf);
-# endif
+#endif
 }
 
-
-void pce_build_romlist(void)
-{
-# if defined(PSP)
+void pce_build_romlist(void) {
+#if defined(PSP)
   pce_romlist_size = 0;
-# else
+#else
   FILE *rlf;
   char rlf_path[PATH_MAX], line[MAX_INPUT];
   int i;
 
-  snprintf(rlf_path, PATH_MAX, "%s/roms.db", short_exe_name);
+  /* snprintf will safely truncate if path is too long */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-truncation"
+  snprintf(rlf_path, sizeof(rlf_path), "%s/roms.db", short_exe_name);
+#pragma GCC diagnostic pop
 
-  if ((rlf = fopen(rlf_path, "r")) == NULL)
-  {
+  if ((rlf = fopen(rlf_path, "r")) == NULL) {
     perror("Couldn't open ~/.hugo/roms.db for reading");
     return;
   }
 
-  if (fscanf(rlf, "%d\n", &pce_romlist_size) == EOF)
-  {
+  if (fscanf(rlf, "%d\n", &pce_romlist_size) == EOF) {
     perror("Failed to read the numeric value heading roms.db");
     return;
   }
 
-  if (pce_romlist_size < 1)
-  {
-    fprintf(stdout, "Invalid number of roms specified in roms.db (%d)\n", pce_romlist_size);
+  if (pce_romlist_size < 1) {
+    fprintf(stdout, "Invalid number of roms specified in roms.db (%hd)\n",
+            pce_romlist_size);
     return;
   }
 
-  pce_romlist = (struct pce_rom_info *) malloc(pce_romlist_size * sizeof(struct pce_rom_info));
+  pce_romlist = (struct pce_rom_info *)malloc(pce_romlist_size *
+                                              sizeof(struct pce_rom_info));
 
-  for (i = 0; i < pce_romlist_size; i++)
-  {
+  for (i = 0; i < pce_romlist_size; i++) {
     if (fscanf(rlf, "%lx\n", &pce_romlist[i].CRC) == EOF) {
       pce_build_romlist_fail(rlf, i);
       return;
@@ -9811,12 +9805,12 @@ void pce_build_romlist(void)
     }
     pce_romlist[i].note = strdup(line);
 
-    if (fscanf(rlf, "%d\n", &pce_romlist[i].flags) == EOF) {
+    if (fscanf(rlf, "%hd\n", &pce_romlist[i].flags) == EOF) {
       pce_build_romlist_fail(rlf, i);
       return;
     }
   }
 
   fclose(rlf);
-# endif
+#endif
 }

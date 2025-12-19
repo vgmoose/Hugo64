@@ -23,19 +23,22 @@
 /*                                                                         */
 /***************************************************************************/
 
-#include "utils.h"
 #include "hard_pce.h"
 #include "pce.h"
+#include "utils.h"
+#ifdef N64
+#include "../n64_config.h"
+#endif
 #if defined(BSD_CD_HARDWARE_SUPPORT)
 #include "pcecd.h"
 #else
-  // nothing yet on purpose
+// nothing yet on purpose
 #endif
 
 /**
-  * Variables declaration
-  * cf explanations in the header file
-  **/
+ * Variables declaration
+ * cf explanations in the header file
+ **/
 
 struct_hard_pce *hard_pce;
 
@@ -45,11 +48,11 @@ UChar *RAM;
 UInt16 *SPRAM;
 UChar *VRAM2;
 UChar *VRAMS;
-UChar  *Pal;
-UChar  *vchange;
-UChar  *vchanges;
-UChar  *WRAM;
-UChar  *VRAM;
+UChar *Pal;
+UChar *vchange;
+UChar *vchanges;
+UChar *WRAM;
+UChar *VRAM;
 UInt32 *p_scanline;
 
 // Audio
@@ -59,7 +62,7 @@ UChar *PCM;
 IO *p_io;
 
 // CD
-/**/ UChar * cd_read_buffer;
+/**/ UChar *cd_read_buffer;
 UChar *cd_sector_buffer;
 UChar *cd_extra_mem;
 UChar *cd_extra_super_mem;
@@ -111,8 +114,8 @@ UChar *ROMMapR[256];
 UChar *PageW[8];
 UChar *ROMMapW[256];
 
-UChar* trap_ram_read;
-UChar* trap_ram_write;
+UChar *trap_ram_read;
+UChar *trap_ram_write;
 
 // Miscellaneous
 UInt32 *p_cycles;
@@ -122,39 +125,46 @@ SInt32 *p_external_control_cpu;
 extern int ROM_size;
 
 /**
-  * Predeclaration of access functions
-  **/
+ * Predeclaration of access functions
+ **/
 UChar read_memory_simple(UInt16);
 UChar read_memory_sf2(UInt16);
 UChar read_memory_arcade_card(UInt16);
 
-void write_memory_simple(UInt16,UChar);
-void write_memory_arcade_card(UInt16,UChar);
-void write_memory_sf2(UInt16,UChar);
+void write_memory_simple(UInt16, UChar);
+void write_memory_arcade_card(UInt16, UChar);
+void write_memory_sf2(UInt16, UChar);
 
 //! Function to write into memory. Defaulted to the basic one
-void (*write_memory_function)(UInt16,UChar) = write_memory_simple;
+void (*write_memory_function)(UInt16, UChar) = write_memory_simple;
 //! Function to read from memory. Defaulted to the basic one
 UChar (*read_memory_function)(UInt16) = read_memory_simple;
 
 /**
-  * Initialize the hardware
-  **/
+ * Initialize the hardware
+ **/
 
-void
-hard_init (void)
-{
+void hard_init(void) {
 
-  if (trap_ram_read) { free(trap_ram_read); trap_ram_read = 0; }
+  if (trap_ram_read) {
+    free(trap_ram_read);
+    trap_ram_read = 0;
+  }
   trap_ram_read = malloc(0x2000);
-  if (trap_ram_write) { free(trap_ram_write); trap_ram_write = 0; }
+  if (trap_ram_write) {
+    free(trap_ram_write);
+    trap_ram_write = 0;
+  }
   trap_ram_write = malloc(0x2000);
 
   if ((trap_ram_read == NULL) || (trap_ram_write == NULL))
     fprintf(stderr, "Couldn't allocate trap_ram* (%s:%d)", __FILE__, __LINE__);
 
-  if (hard_pce) { free(hard_pce); hard_pce = 0; }
-  hard_pce = (struct_hard_pce *) malloc(sizeof(struct_hard_pce));
+  if (hard_pce) {
+    free(hard_pce);
+    hard_pce = 0;
+  }
+  hard_pce = (struct_hard_pce *)malloc(sizeof(struct_hard_pce));
 
   memset(hard_pce, 0, sizeof(struct_hard_pce));
 
@@ -163,10 +173,10 @@ hard_init (void)
   WRAM = hard_pce->WRAM;
   VRAM = hard_pce->VRAM;
   VRAM2 = hard_pce->VRAM2;
-  VRAMS = (UChar*)hard_pce->VRAMS;
+  VRAMS = (UChar *)hard_pce->VRAMS;
   vchange = hard_pce->vchange;
   vchanges = hard_pce->vchanges;
-# if 0 //LUDO: FOR_TEST
+#if 0 // LUDO: FOR_TEST
   RAM = PSP_UNCACHE_PTR( hard_pce->RAM );
   PCM = PSP_UNCACHE_PTR( hard_pce->PCM );
   WRAM = PSP_UNCACHE_PTR( hard_pce->WRAM );
@@ -175,7 +185,7 @@ hard_init (void)
   VRAMS = PSP_UNCACHE_PTR( (UChar*)hard_pce->VRAMS );
   VRAM = PSP_UNCACHE_PTR( hard_pce->VRAM );
   VRAM2 = PSP_UNCACHE_PTR( hard_pce->VRAM2 );
-# endif
+#endif
 
   cd_extra_mem = hard_pce->cd_extra_mem;
   cd_extra_super_mem = hard_pce->cd_extra_super_mem;
@@ -196,57 +206,51 @@ hard_init (void)
 
   p_io = &hard_pce->s_io;
 
-  if ((option.want_arcade_card_emulation) && (CD_emulation > 0))
-  {
+  if ((option.want_arcade_card_emulation) && (CD_emulation > 0)) {
     read_memory_function = read_memory_arcade_card;
     write_memory_function = write_memory_arcade_card;
-  }
-  else
-  {
+  } else {
     read_memory_function = read_memory_simple;
     write_memory_function = write_memory_simple;
   }
 }
 
-void
-hard_pce_save()
-{
-//LUDO:
-#if ! defined(SHARED_MEMORY)
+void hard_pce_save() {
+// LUDO:
+#if !defined(SHARED_MEMORY)
   hard_pce->s_reg_pc = reg_pc;
-  hard_pce->s_reg_a  = reg_a;
-  hard_pce->s_reg_x  = reg_x;
-  hard_pce->s_reg_y  = reg_y;
-  hard_pce->s_reg_p  = reg_p;
-  hard_pce->s_reg_s  = reg_s;
+  hard_pce->s_reg_a = reg_a;
+  hard_pce->s_reg_x = reg_x;
+  hard_pce->s_reg_y = reg_y;
+  hard_pce->s_reg_p = reg_p;
+  hard_pce->s_reg_s = reg_s;
 #endif
 }
 
-void
-hard_pce_restore()
-{
-//LUDO:
-#if ! defined(SHARED_MEMORY)
+void hard_pce_restore() {
+// LUDO:
+#if !defined(SHARED_MEMORY)
   reg_pc = hard_pce->s_reg_pc;
-  reg_a  = hard_pce->s_reg_a;
-  reg_x  = hard_pce->s_reg_x;
-  reg_y  = hard_pce->s_reg_y;
-  reg_p  = hard_pce->s_reg_p;
-  reg_s  = hard_pce->s_reg_s;
+  reg_a = hard_pce->s_reg_a;
+  reg_x = hard_pce->s_reg_x;
+  reg_y = hard_pce->s_reg_y;
+  reg_p = hard_pce->s_reg_p;
+  reg_s = hard_pce->s_reg_s;
 #endif
 }
 
 /**
-  *  Terminate the hardware
-  **/
-void
-hard_term (void)
-{
-  if (hard_pce) free(hard_pce);
+ *  Terminate the hardware
+ **/
+void hard_term(void) {
+  if (hard_pce)
+    free(hard_pce);
   hard_pce = 0;
-  if (trap_ram_read) free(trap_ram_read);
+  if (trap_ram_read)
+    free(trap_ram_read);
   trap_ram_read = 0;
-  if (trap_ram_write) free(trap_ram_write);
+  if (trap_ram_write)
+    free(trap_ram_write);
   trap_ram_write = 0;
 }
 
@@ -254,147 +258,57 @@ hard_term (void)
  * Functions to access PCE hardware
  **/
 
-int return_value_mask_tab_0002[32] =
-  {
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF, /* unused */
-    0xFF, /* unused */
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF, /* 8 */
-    0xFF,
-    0x1F, /* A */
-    0x7F,
-    0x1F, /* C */
-    0xFF,
-    0xFF, /* E */
-    0x1F,
-    0xFF, /* 10 */
+int return_value_mask_tab_0002[32] = {
+    0xFF, 0xFF, 0xFF, 0xFF, /* unused */
+    0xFF,                   /* unused */
+    0xFF, 0xFF, 0xFF, 0xFF, /* 8 */
+    0xFF, 0x1F,             /* A */
+    0x7F, 0x1F,             /* C */
+    0xFF, 0xFF,             /* E */
+    0x1F, 0xFF,             /* 10 */
     0xFF,
     /* No data for remaining reg, assuming 0xFF */
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF
-  };
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF};
 
-int return_value_mask_tab_0003[32] =
-  {
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF, /* unused */
-    0xFF, /* unused */
-    0x1F,
-    0x03,
-    0x03,
-    0x01, /* 8 */  /* ?? */
-    0x00,
-    0x7F, /* A */
-    0x7F,
-    0xFF, /* C */
-    0x01,
-    0x00, /* E */
-    0x00,
-    0xFF, /* 10 */
+int return_value_mask_tab_0003[32] = {
+    0xFF, 0xFF, 0xFF, 0xFF,         /* unused */
+    0xFF,                           /* unused */
+    0x1F, 0x03, 0x03, 0x01, /* 8 */ /* ?? */
+    0x00, 0x7F,                     /* A */
+    0x7F, 0xFF,                     /* C */
+    0x01, 0x00,                     /* E */
+    0x00, 0xFF,                     /* 10 */
     0xFF,
     /* No data for remaining reg, assuming 0xFF */
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF
-  };
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    0xFF, 0xFF};
 
+int return_value_mask_tab_0400[8] = {
+    0xFF, 0x00, 0xFF, 0x01, 0xFF, 0x01, 0xFF, /* unused */
+    0xFF                                      /* unused */
+};
 
-int return_value_mask_tab_0400[8] =
-  {
-    0xFF,
-    0x00,
-    0xFF,
-    0x01,
-    0xFF,
-    0x01,
-    0xFF, /* unused */
-    0xFF  /* unused */
-  };
-
-int return_value_mask_tab_0800[16] =
-  {
-    0x03,
-    0xFF,
-    0xFF,
-    0x0F,
-    0xDF,
-    0xFF,
-    0x1F,
-    0x9F,
-    0xFF,
-    0x83,
+int return_value_mask_tab_0800[16] = {
+    0x03, 0xFF, 0xFF, 0x0F, 0xDF, 0xFF, 0x1F, 0x9F, 0xFF, 0x83,
     /* No data for remainig reg, assuming 0xFF */
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF
-  };
+    0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
-int return_value_mask_tab_0c00[2] =
-  {
-    0x7F,
-    0x01
-  };
+int return_value_mask_tab_0c00[2] = {0x7F, 0x01};
 
-int return_value_mask_tab_1400[4] =
-  {
-    0xFF,
-    0xFF,
-    0x03,
-    0x03
-  };
-
+int return_value_mask_tab_1400[4] = {0xFF, 0xFF, 0x03, 0x03};
 
 //! Returns the useful value mask depending on port value
-static int
-return_value_mask(UInt16 A)
-{
+static int return_value_mask(UInt16 A) {
   if (A < 0x400) // VDC
-    {
-      if ((A & 0x3) == 0x02)
-        {
-          return return_value_mask_tab_0002[io.vdc_reg];
-        }
-      else
-        if ((A & 0x3) == 0x03)
-          {
-            return return_value_mask_tab_0003[io.vdc_reg];
-          }
-        else
-          return 0xFF;
-    }
+  {
+    if ((A & 0x3) == 0x02) {
+      return return_value_mask_tab_0002[io.vdc_reg];
+    } else if ((A & 0x3) == 0x03) {
+      return return_value_mask_tab_0003[io.vdc_reg];
+    } else
+      return 0xFF;
+  }
 
   if (A < 0x800) // VCE
     return return_value_mask_tab_0400[A & 0x07];
@@ -416,22 +330,28 @@ return_value_mask(UInt16 A)
 }
 
 /* read */
-UChar
-IO_read_raw (UInt16 A)
-{
+UChar IO_read_raw(UInt16 A) {
   UChar ret;
 
-  switch (A & 0x1FC0)
-  {
-  case 0x0000:    /* VDC */
-    switch (A & 3)
-    {
+  switch (A & 0x1FC0) {
+  case 0x0000: /* VDC */
+    switch (A & 3) {
     case 0:
 #if defined(GFX_DEBUG)
       gfx_debug_printf("Returning vdc_status = 0x%02x", io.vdc_status);
 #endif
       ret = io.vdc_status;
-      io.vdc_status = 0;  //&=VDC_InVBlank;//&=~VDC_BSY;
+      // Clear only edge-triggered interrupt flags on read
+      // VBlank flag (VDC_VD) should persist until cleared by hardware
+      io.vdc_status &= VDC_InVBlank; // Keep VBlank flag, clear others
+#ifdef N64
+      static int status_read_count = 0;
+      if (status_read_count < 30) {
+        N64_LOG("VDC status read: returning 0x%02x, after_clear=0x%02x", ret,
+                io.vdc_status);
+        status_read_count++;
+      }
+#endif
 #if defined(GFX_DEBUG)
       Log("$0000 returns %02X\n", ret);
 #endif
@@ -439,34 +359,61 @@ IO_read_raw (UInt16 A)
     case 1:
       return 0;
     case 2:
-      if (io.vdc_reg == VRR)
-        return VRAM[io.VDC[MARR].W * 2];
-      else
+      if (io.vdc_reg == VRR) {
+#ifdef N64
+        // Ensure all previous writes (including cache flushes) are complete
+        // before we read from VRAM. This prevents reading stale data.
+        __sync_synchronize();
+#endif
+        UChar value = VRAM[io.VDC[MARR].W * 2];
+#ifdef N64
+        static int vram_read_log = 0;
+        if (vram_read_log < 30) {
+          N64_LOG("[CPU_IO] VRAM read LOW: MARR=0x%04x, byte_addr=0x%04x, "
+                  "value=0x%02x",
+                  io.VDC[MARR].W, io.VDC[MARR].W * 2, value);
+          vram_read_log++;
+        }
+#endif
+        return value;
+      } else
         return io.VDC[io.vdc_reg].B.l;
     case 3:
-      if (io.vdc_reg == VRR)
-      {
+      if (io.vdc_reg == VRR) {
+#ifdef N64
+        // Memory barrier before reading high byte as well
+        __sync_synchronize();
+#endif
         ret = VRAM[io.VDC[MARR].W * 2 + 1];
+#ifdef N64
+        static int vram_read_log_h = 0;
+        if (vram_read_log_h < 30) {
+          UInt16 full_word = (ret << 8) | VRAM[io.VDC[MARR].W * 2];
+          N64_LOG("[CPU_IO] VRAM read HIGH: MARR=0x%04x, byte_addr=0x%04x, "
+                  "value=0x%02x, "
+                  "full_word=0x%04x, inc=%d",
+                  io.VDC[MARR].W, io.VDC[MARR].W * 2 + 1, ret, full_word,
+                  io.vdc_inc);
+          vram_read_log_h++;
+        }
+#endif
         io.VDC[MARR].W += io.vdc_inc;
         return ret;
-      }
-      else
+      } else
         return io.VDC[io.vdc_reg].B.h;
     }
     break;
 
-  case 0x0400:    /* VCE */
-    switch (A & 7)
-    {
+  case 0x0400: /* VCE */
+    switch (A & 7) {
     case 4:
       return io.VCE[io.vce_reg.W].B.l;
     case 5:
       return io.VCE[io.vce_reg.W++].B.h;
     }
     break;
-  case 0x0800:    /* PSG */
-    switch (A & 15)
-    {
+  case 0x0800: /* PSG */
+    switch (A & 15) {
     case 0:
       return io.psg_ch;
     case 1:
@@ -479,10 +426,10 @@ IO_read_raw (UInt16 A)
       return io.PSG[io.psg_ch][4];
     case 5:
       return io.PSG[io.psg_ch][5];
-    case 6:
-    {
+    case 6: {
       int ofs = io.PSG[io.psg_ch][PSG_DATA_INDEX_REG];
-      io.PSG[io.psg_ch][PSG_DATA_INDEX_REG] = (UChar)((io.PSG[io.psg_ch][PSG_DATA_INDEX_REG] + 1) & 31);
+      io.PSG[io.psg_ch][PSG_DATA_INDEX_REG] =
+          (UChar)((io.PSG[io.psg_ch][PSG_DATA_INDEX_REG] + 1) & 31);
       return io.wave[io.psg_ch][ofs];
     }
     case 7:
@@ -496,25 +443,23 @@ IO_read_raw (UInt16 A)
       return NODATA;
     }
     break;
-  case 0x0c00:    /* timer */
+  case 0x0c00: /* timer */
     return io.timer_counter;
 
-  case 0x1000:    /* joypad */
+  case 0x1000: /* joypad */
     ret = io.JOY[io.joy_counter] ^ 0xff;
     if (io.joy_select & 1)
       ret >>= 4;
-    else
-    {
+    else {
       ret &= 15;
       io.joy_counter = (UChar)((io.joy_counter + 1) % 5);
     }
 
-// those 2 bits are always on, bit 6 = 0 (Jap), bit 7 = 0 (Attached cd)
-    return ret | (Country << 6) | (CD_emulation ? 0x30 : 0xB0); 
+    // those 2 bits are always on, bit 6 = 0 (Jap), bit 7 = 0 (Attached cd)
+    return ret | (Country << 6) | (CD_emulation ? 0x30 : 0xB0);
 
-  case 0x1400:    /* IRQ */
-    switch (A & 15)
-    {
+  case 0x1400: /* IRQ */
+    switch (A & 15) {
     case 2:
       return io.irq_mask;
     case 3:
@@ -524,33 +469,30 @@ IO_read_raw (UInt16 A)
     }
     break;
 
-
-  case 0x18C0:    // Memory management ?
-    switch (A & 15)
-      {
-        case 5:
-        case 1:
-          return 0xAA;
-        case 2:
-        case 6:
-          return 0x55;
-        case 3:
-        case 7:
-          return 0x03;
-      }
+  case 0x18C0: // Memory management ?
+    switch (A & 15) {
+    case 5:
+    case 1:
+      return 0xAA;
+    case 2:
+    case 6:
+      return 0x55;
+    case 3:
+    case 7:
+      return 0x03;
+    }
     break;
 
   case 0x1AC0:
-    switch (A & 15)
-    {
+    switch (A & 15) {
     case 0:
-      return (UChar) (io.ac_shift);
+      return (UChar)(io.ac_shift);
     case 1:
-      return (UChar) (io.ac_shift >> 8);
+      return (UChar)(io.ac_shift >> 8);
     case 2:
-      return (UChar) (io.ac_shift >> 16);
+      return (UChar)(io.ac_shift >> 16);
     case 3:
-      return (UChar) (io.ac_shift >> 24);
+      return (UChar)(io.ac_shift >> 24);
     case 4:
       return io.ac_shiftbits;
     case 5:
@@ -560,15 +502,13 @@ IO_read_raw (UInt16 A)
     case 15:
       return (UChar)(option.want_arcade_card_emulation ? 0x51 : NODATA);
     default:
-      Log ("Unknown Arcade card port access : 0x%04X\n", A);
+      Log("Unknown Arcade card port access : 0x%04X\n", A);
     }
     break;
 
-  case 0x1A00:
-  {
+  case 0x1A00: {
     UChar ac_port = (UChar)((A >> 4) & 3);
-    switch (A & 15)
-    {
+    switch (A & 15) {
     case 0:
     case 1:
       /*
@@ -597,89 +537,88 @@ IO_read_raw (UInt16 A)
        * return 0;
        */
 
-
 #if defined(CD_DEBUG) && !defined(FINAL_RELEASE)
-      printf("Reading from AC main port. ac_port = %d. %suse offset. %sincrement. %sincrement base\n",
-        ac_port,
-        io.ac_control[ac_port] & AC_USE_OFFSET ? "": "not ",
-        io.ac_control[ac_port] & AC_ENABLE_INC ? "": "not ",
-        io.ac_control[ac_port] & AC_INCREMENT_BASE ? "" : "not ");
+      printf("Reading from AC main port. ac_port = %d. %suse offset. "
+             "%sincrement. %sincrement base\n",
+             ac_port, io.ac_control[ac_port] & AC_USE_OFFSET ? "" : "not ",
+             io.ac_control[ac_port] & AC_ENABLE_INC ? "" : "not ",
+             io.ac_control[ac_port] & AC_INCREMENT_BASE ? "" : "not ");
 #endif
       if (io.ac_control[ac_port] & AC_USE_OFFSET)
-        ret = ac_extra_mem[((io.ac_base[ac_port] +
-                 io.
-                 ac_offset[ac_port]) &
-                0x1fffff)];
+        ret = ac_extra_mem[((io.ac_base[ac_port] + io.ac_offset[ac_port]) &
+                            0x1fffff)];
       else
-        ret = ac_extra_mem[((io.
-                 ac_base[ac_port]) &
-                0x1fffff)];
+        ret = ac_extra_mem[((io.ac_base[ac_port]) & 0x1fffff)];
 
-      if (io.ac_control[ac_port] & AC_ENABLE_INC)
-      {
-        if (io.
-            ac_control[ac_port] & AC_INCREMENT_BASE)
+      if (io.ac_control[ac_port] & AC_ENABLE_INC) {
+        if (io.ac_control[ac_port] & AC_INCREMENT_BASE)
           io.ac_base[ac_port] =
-            (io.ac_base[ac_port] +
-             io.
-             ac_incr[ac_port]) & 0xffffff;
+              (io.ac_base[ac_port] + io.ac_incr[ac_port]) & 0xffffff;
         else
-          io.ac_offset[ac_port] = (UInt16)
-            ((io.ac_offset[ac_port] +
-             io.
-             ac_incr[ac_port]) & 0xffff);
+          io.ac_offset[ac_port] =
+              (UInt16)((io.ac_offset[ac_port] + io.ac_incr[ac_port]) & 0xffff);
       }
 
 #if defined(CD_DEBUG) && !defined(FINAL_RELEASE)
-      printf("Returned 0x%02x. now, base = 0x%x. offset = 0x%x, increment = 0x%x\n", ret, io.ac_base[ac_port], io.ac_offset[ac_port], io.ac_incr[ac_port]);
+      printf("Returned 0x%02x. now, base = 0x%x. offset = 0x%x, increment = "
+             "0x%x\n",
+             ret, io.ac_base[ac_port], io.ac_offset[ac_port],
+             io.ac_incr[ac_port]);
 #endif
       return ret;
 
-
     case 2:
-      return (UChar) (io.ac_base[ac_port]);
+      return (UChar)(io.ac_base[ac_port]);
     case 3:
-      return (UChar) (io.ac_base[ac_port] >> 8);
+      return (UChar)(io.ac_base[ac_port] >> 8);
     case 4:
-      return (UChar) (io.ac_base[ac_port] >> 16);
+      return (UChar)(io.ac_base[ac_port] >> 16);
     case 5:
-      return (UChar) (io.ac_offset[ac_port]);
+      return (UChar)(io.ac_offset[ac_port]);
     case 6:
-      return (UChar) (io.ac_offset[ac_port] >> 8);
+      return (UChar)(io.ac_offset[ac_port] >> 8);
     case 7:
-      return (UChar) (io.ac_incr[ac_port]);
+      return (UChar)(io.ac_incr[ac_port]);
     case 8:
-      return (UChar) (io.ac_incr[ac_port] >> 8);
+      return (UChar)(io.ac_incr[ac_port] >> 8);
     case 9:
       return io.ac_control[ac_port];
     default:
-      Log ("Unknown Arcade card port access : 0x%04X\n", A);
+      Log("Unknown Arcade card port access : 0x%04X\n", A);
     }
     break;
   }
-  case 0x1800:    // CD-ROM extention
+  case 0x1800: // CD-ROM extention
 #if defined(BSD_CD_HARDWARE_SUPPORT)
-          return pce_cd_handle_read_1800(A);
+    return pce_cd_handle_read_1800(A);
 #else
-          return gpl_pce_cd_handle_read_1800(A);
+    return gpl_pce_cd_handle_read_1800(A);
     break;
 #endif
   }
 #ifndef FINAL_RELEASE
 #if !defined(KERNEL_DS)
-    fprintf (stderr, "ignore I/O read %04X\nat PC = %04X\n", A, M.PC.W);
+  fprintf(stderr, "ignore I/O read %04X\nat PC = %04X\n", A, M.PC.W);
 #endif
 #endif
   return NODATA;
 }
 
 //! Adds the io_buffer feature
-UChar IO_read (UInt16 A)
-{
+UChar IO_read(UInt16 A) {
   int mask;
   UChar temporary_return_value;
 
-  if ((A < 0x800) || (A >= 0x1800)) // latch isn't affected out of the 0x800 - 0x1800 range
+#ifdef N64
+  static int io_read_count = 0;
+  if (io_read_count < 50) {
+    N64_LOG("IO_read: addr=0x%04x", A);
+    io_read_count++;
+  }
+#endif
+
+  if ((A < 0x800) ||
+      (A >= 0x1800)) // latch isn't affected out of the 0x800 - 0x1800 range
     return IO_read_raw(A);
 
   mask = return_value_mask(A);
@@ -692,109 +631,87 @@ UChar IO_read (UInt16 A)
 }
 
 #if defined(TEST_ROM_RELOCATED)
-extern UChar* ROM;
+extern UChar *ROM;
 #endif
 
 /**
-  * Change bank setting
-  **/
-void
-bank_set (UChar P, UChar V)
-{
+ * Change bank setting
+ **/
+void bank_set(UChar P, UChar V) {
   mmr[P] = V;
-  if (ROMMapR[V] == IOAREA)
-  {
-      PageR[P] = IOAREA;
-      PageW[P] = IOAREA;
-  }
-  else
-  {
-      PageR[P] = ROMMapR[V] - P * 0x2000;
-      PageW[P] = ROMMapW[V] - P * 0x2000;
+  if (ROMMapR[V] == IOAREA) {
+    PageR[P] = IOAREA;
+    PageW[P] = IOAREA;
+  } else {
+    PageR[P] = ROMMapR[V] - P * 0x2000;
+    PageW[P] = ROMMapW[V] - P * 0x2000;
   }
 }
 
-void write_memory_simple(UInt16 A, UChar V)
-{
+void write_memory_simple(UInt16 A, UChar V) {
 
   if (PageW[A >> 13] == IOAREA)
-        IO_write (A, V);
-    else
-  {
-      /*** Addition for SF2 ***/
-      if (( ( A & 0x1ffc ) == 0x1ff0 ) && ( ROM_size == 320 ))
-      {
-    write_memory_sf2(A, V);
-      }
-      else
-        PageW[A >> 13][A] = V;
+    IO_write(A, V);
+  else {
+    /*** Addition for SF2 ***/
+    if (((A & 0x1ffc) == 0x1ff0) && (ROM_size == 320)) {
+      write_memory_sf2(A, V);
+    } else
+      PageW[A >> 13][A] = V;
   }
 }
 
-void write_memory_sf2(UInt16 A, UChar V)
-  {
-    if (PageW[A >> 13] == IOAREA)
-      IO_write (A, V);
-    else
-      /* support for SF2CE silliness */
-      if ((A & 0x1ffc) == 0x1ff0)
-        {
-          int i;
+void write_memory_sf2(UInt16 A, UChar V) {
+  if (PageW[A >> 13] == IOAREA)
+    IO_write(A, V);
+  else
+    /* support for SF2CE silliness */
+    if ((A & 0x1ffc) == 0x1ff0) {
+      int i;
 
-          ROMMapR[0x40] = ROMMapR[0] + 0x80000;
-          ROMMapR[0x40] += (A & 3) * 0x80000;
+      ROMMapR[0x40] = ROMMapR[0] + 0x80000;
+      ROMMapR[0x40] += (A & 3) * 0x80000;
 
-          for (i = 0x41; i <= 0x7f; i++)
-            {
-              ROMMapR[i] = ROMMapR[i - 1] + 0x2000;
-              // This could be slightly sped up by setting a fixed RAMMapW
-              ROMMapW[i] = ROMMapW[i - 1] + 0x2000;
-            }
-        }
-      else
-        PageW[A >> 13][A] = V;
-  }
-
-void write_memory_arcade_card(UInt16 A, UChar V)
-  {
-    if ((mmr[A >> 13] >= 0x40)  && (mmr[A >> 13] <= 0x43))
-      {
-        /*
-        #if defined(CD_DEBUG)
-        fprintf(stderr, "writing 0x%02x to AC pseudo bank (%d)\n", V, mmr[A >> 13] - 0x40);
-        #endif
-        */
-        IO_write((UInt16)(0x1A00 + ((mmr[A >> 13] - 0x40) << 4)), V);
+      for (i = 0x41; i <= 0x7f; i++) {
+        ROMMapR[i] = ROMMapR[i - 1] + 0x2000;
+        // This could be slightly sped up by setting a fixed RAMMapW
+        ROMMapW[i] = ROMMapW[i - 1] + 0x2000;
       }
-    else
-      if (PageW[A >> 13] == IOAREA)
-        IO_write (A, V);
-      else
-        PageW[A >> 13][A] = V;
-  }
+    } else
+      PageW[A >> 13][A] = V;
+}
 
-UChar read_memory_simple(UInt16 A)
-  {
-    if (PageR[A >> 13] != IOAREA)
-      return PageR[A >> 13][A];
-    else
-      return IO_read (A);
-  }
+void write_memory_arcade_card(UInt16 A, UChar V) {
+  if ((mmr[A >> 13] >= 0x40) && (mmr[A >> 13] <= 0x43)) {
+    /*
+    #if defined(CD_DEBUG)
+    fprintf(stderr, "writing 0x%02x to AC pseudo bank (%d)\n", V, mmr[A >> 13] -
+    0x40); #endif
+    */
+    IO_write((UInt16)(0x1A00 + ((mmr[A >> 13] - 0x40) << 4)), V);
+  } else if (PageW[A >> 13] == IOAREA)
+    IO_write(A, V);
+  else
+    PageW[A >> 13][A] = V;
+}
 
-UChar read_memory_arcade_card(UInt16 A)
-  {
-    if ((mmr[A >> 13] >= 0x40)  && (mmr[A >> 13] <= 0x43))
-      {
-        /*
-        #if defined(CD_DEBUG)
-        fprintf(stderr, "reading AC pseudo bank (%d)\n", mmr[A >> 13] - 0x40);
-        #endif
-        */
-        return IO_read((UInt16)(0x1A00 + ((mmr[A >> 13] - 0x40) << 4)));
-      }
-    else
-      if (PageR[A >> 13] != IOAREA)
-        return PageR[A >> 13][A];
-      else
-        return IO_read (A);
-  }
+UChar read_memory_simple(UInt16 A) {
+  if (PageR[A >> 13] != IOAREA)
+    return PageR[A >> 13][A];
+  else
+    return IO_read(A);
+}
+
+UChar read_memory_arcade_card(UInt16 A) {
+  if ((mmr[A >> 13] >= 0x40) && (mmr[A >> 13] <= 0x43)) {
+    /*
+    #if defined(CD_DEBUG)
+    fprintf(stderr, "reading AC pseudo bank (%d)\n", mmr[A >> 13] - 0x40);
+    #endif
+    */
+    return IO_read((UInt16)(0x1A00 + ((mmr[A >> 13] - 0x40) << 4)));
+  } else if (PageR[A >> 13] != IOAREA)
+    return PageR[A >> 13][A];
+  else
+    return IO_read(A);
+}

@@ -14,41 +14,49 @@
  *  Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
-# ifndef _PSP_JOY_H_
-# define _PSP_JOY_H_
+#ifndef _PSP_JOY_H_
+#define _PSP_JOY_H_
 
-# ifdef __cplusplus
+#ifdef __cplusplus
 extern "C" {
-# endif
+#endif
 
-# define JOY_TYPE_NONE          0
-# define JOY_TYPE_JOYSTICK      1
-# define JOY_TYPE_PADDLE        2
-# define JOY_TYPE_DUAL_PADDLE   3
-# define JOY_MAX_TYPE           3
+#define JOY_TYPE_NONE 0
+#define JOY_TYPE_JOYSTICK 1
+#define JOY_TYPE_PADDLE 2
+#define JOY_TYPE_DUAL_PADDLE 3
+#define JOY_MAX_TYPE 3
 
-# define JOY_UP        0
-# define JOY_DOWN      1
-# define JOY_LEFT      2
-# define JOY_RIGHT     3
-# define JOY_FIRE      4
-# define JOY_PADDLE1P  5
-# define JOY_PADDLE1M  6
-# define JOY_PADDLE1F  7
-# define JOY_PADDLE2P  8
-# define JOY_PADDLE2M  9
-# define JOY_PADDLE2F 10
+#define JOY_UP 0
+#define JOY_DOWN 1
+#define JOY_LEFT 2
+#define JOY_RIGHT 3
+#define JOY_FIRE 4
+#define JOY_PADDLE1P 5
+#define JOY_PADDLE1M 6
+#define JOY_PADDLE1F 7
+#define JOY_PADDLE2P 8
+#define JOY_PADDLE2M 9
+#define JOY_PADDLE2F 10
 
-# define JOY_ALL_BUTTONS 11
+#define JOY_ALL_BUTTONS 11
 
-  extern int psp_joy_mapping[ JOY_ALL_BUTTONS ];
+extern int psp_joy_mapping[JOY_ALL_BUTTONS];
 
-  extern int psp_joy_load_settings(char *kbd_filename);
-  extern int psp_joy_save_settings(char *kbd_filename);
-  extern void psp_joy_default_settings();
+/* Forward declarations to avoid circular dependency */
+#include "psp_irda.h"
+typedef struct SceCtrlData SceCtrlData;
 
-# ifdef __cplusplus
+extern int psp_joy_load_settings(char *kbd_filename);
+extern int psp_joy_save_settings(char *kbd_filename);
+extern void psp_joy_default_settings();
+
+extern void psp_joy_convert_joystick(irda_joy_t *i_joy, SceCtrlData *psp_c);
+extern void psp_joy_convert_paddle(irda_joy_t *i_joy, SceCtrlData *psp_c);
+extern void psp_joy_convert_dual_paddle(irda_joy_t *i_joy, SceCtrlData *psp_c);
+
+#ifdef __cplusplus
 }
-# endif
+#endif
 
-# endif
+#endif
