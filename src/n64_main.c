@@ -16,8 +16,12 @@
 #include "core/hard_pce.h"
 #include "core/pce.h"
 #include "core/sound.h"
+#include "libcart/cart.h"
 #include "n64_config.h"
 #include "n64_debug_helpers.h"
+
+/* Forward declarations for CartLoadBuffer */
+extern SInt32 CartLoadBuffer(char *buffer, size_t size);
 
 /* Forward declarations for frame execution */
 extern UInt32 cycles;
@@ -34,6 +38,7 @@ static bool rom_loaded = false;
 static int n64_init_system(void);
 static void n64_shutdown_system(void);
 static int n64_load_rom(const char *rom_path);
+static int n64_load_plugin_rom(void);
 static void n64_main_loop(void);
 static void n64_handle_input(void);
 static void n64_update_display(void);
@@ -53,17 +58,21 @@ int main(void) {
     return 1;
   }
 
-  /* Load ROM from filesystem FIRST (InitPCE needs ROM data) */
+  /* Load ROM (check flashcart plugin mode first) */
   N64_LOG("Loading ROM...");
-  const char *default_rom = "rom://target.pce";
-  if (n64_load_rom(default_rom) != 0) {
-    N64_ERROR("Failed to load ROM: %s", default_rom);
-    n64_shutdown_system();
-    return 1;
+  if (n64_load_plugin_rom() == 0) {
+    N64_LOG("ROM loaded from flashcart menu");
+    rom_loaded = true;
+  } else {
+    const char *default_rom = "rom://target.pce";
+    if (n64_load_rom(default_rom) != 0) {
+      N64_ERROR("Failed to load ROM: %s", default_rom);
+      n64_shutdown_system();
+      return 1;
+    }
+    N64_LOG("ROM loaded successfully from DFS");
+    rom_loaded = true;
   }
-
-  N64_LOG("ROM loaded successfully");
-  rom_loaded = true;
 
   /* Initialize OSD machine layer (allocates buffers) */
   N64_LOG("Initializing OSD machine layer...");
@@ -222,6 +231,51 @@ static int n64_load_rom(const char *rom_path) {
   /* Note: This may need adjustment based on how CartLoad handles paths */
   if (CartLoad((char *)rom_path) != 0) {
     N64_ERROR("CartLoad failed");
+    return -1;
+  }
+
+  return 0;
+}
+
+/*
+ * Check if a ROM was loaded into memory by a flashcart menu
+ */
+static int n64_load_plugin_rom(void) {
+  /* Initialize flashcart access */
+  cart_init();
+  if (cart_type == CART_NULL) {
+    return -1;
+  }
+
+  /* Typical ROM offset for loaders is 2MB (0x200000) */
+  /* ROM space starts at 0xB0000000 (standard) or 0x10000000 (SC64/64drive) */
+  uint32_t rom_addr =
+      (cart_type == CART_CI || cart_type == CART_SC) ? 0x10200000 : 0xB0200000;
+
+  /* Check if there's non-empty data at the start */
+  uint32_t test = io_read(rom_addr);
+  if (test == 0xFFFFFFFF || test == 0x00000000) {
+    return -1;
+  }
+
+  N64_LOG("Flashcart ROM detected at 0x%08lX (Type: %d)", rom_addr, cart_type);
+
+  /* Attempt to load up to 4MB, which is the standard max PCE ROM size. */
+  size_t size = 4 * 1024 * 1024;
+  uint8_t *buf = malloc(size);
+  if (!buf) {
+    N64_ERROR("Failed to allocate memory for plugin ROM copy");
+    return -1;
+  }
+
+  /* Copy the ROM from cart space to RAM */
+  N64_LOG("Copying 4MB ROM from flashcart...");
+  dma_read(buf, rom_addr, size);
+
+  /* Pass the buffer to the core */
+  if (CartLoadBuffer((char *)buf, size) != 0) {
+    N64_ERROR("CartLoadBuffer failed for plugin ROM");
+    free(buf);
     return -1;
   }
 
