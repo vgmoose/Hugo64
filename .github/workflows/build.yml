@@ -60,5 +60,5 @@ jobs:
     - name: Upload N64FlashcartMenu build (with PCE support)
       uses: actions/upload-artifact@v4
       with:
-        name: N64FlashcartMenu.z64
-        path: N64FlashcartMenu.z64
+        name: N64FlashcartMenu
+        path: N64FlashcartMenu/output
