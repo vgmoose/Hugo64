@@ -2227,8 +2227,8 @@ SInt32 CartLoadBuffer(UChar *rom_buffer, size_t rom_size) {
   } else {
     ROM = malloc(rom_size & ~0x1FFF);
     if (!ROM) {
-      N64_ERROR("Failed to allocate memory for ROM (size %d)",
-                (int)(rom_size & ~0x1FFF));
+      fprintf(stderr, "ERROR: Failed to allocate memory for ROM (size %d)\n",
+              (int)(rom_size & ~0x1FFF));
       return -1;
     }
     memcpy(ROM, rom_buffer + (rom_size & 0x1FFF), rom_size & ~0x1FFF);
