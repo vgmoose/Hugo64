@@ -14,6 +14,7 @@
 #include "core/gfx.h"
 #include "core/h6280.h"
 #include "core/hard_pce.h"
+#include "core/n64/osd_n64_gfx.h"
 #include "core/pce.h"
 #include "core/sound.h"
 #include "libcart/cart.h"
@@ -90,6 +91,13 @@ int main(void) {
     n64_shutdown_system();
     return 1;
   }
+
+#if N64_ENABLE_AUDIO
+  /* Initialize audio via OSD layer - MUST HAPPEN AFTER InitPCE() */
+  N64_LOG("Initializing audio system...");
+  extern int osd_n64_sound_init(void);
+  osd_n64_sound_init();
+#endif
 
   /* Initialize graphics system (sets up palette) */
   N64_LOG("Initializing graphics system...");
@@ -168,13 +176,13 @@ static int n64_init_system(void) {
 
   /* Initialize controller */
   N64_LOG("Initializing controller...");
-  controller_init();
+  joypad_init();
 
-#if N64_ENABLE_AUDIO
-  /* Initialize audio */
-  N64_LOG("Initializing audio (%d Hz, %d channels)...", N64_AUDIO_FREQUENCY,
-          N64_AUDIO_CHANNELS);
-  audio_init(N64_AUDIO_FREQUENCY, N64_AUDIO_BUFFERS);
+#if 0
+  /* Initialize audio via OSD layer */
+  extern int osd_n64_sound_init(void);
+  osd_n64_sound_init();
+#endif
 
   /* Initialize timer */
   timer_init();
@@ -194,7 +202,8 @@ static void n64_shutdown_system(void) {
   N64_LOG("Shutting down N64 subsystems...");
 
 #if N64_ENABLE_AUDIO
-  audio_close();
+  extern void osd_n64_sound_shutdown(void);
+  osd_n64_sound_shutdown();
 #endif
 
   display_close();
@@ -292,18 +301,27 @@ static int n64_load_plugin_rom(void) {
  * exactly one frame instead of infinitely.
  */
 
+/* Global for opcode caching */
+static UChar *n64_cached_page_ptr = NULL;
+static int n64_cached_page_idx = -1;
+
 /* Helper functions from h6280.c - needed by instruction implementations */
 static inline UChar imm_operand(UInt16 addr) {
-  register unsigned short int memreg = addr >> 13;
-  return ((UChar)(PageR[memreg][addr]));
+  int memreg = addr >> 13;
+  if (__builtin_expect(memreg == n64_cached_page_idx, 1)) {
+    return n64_cached_page_ptr[addr];
+  }
+  return PageR[memreg][addr];
 }
 
 static inline UChar get_8bit_addr(UInt16 addr) {
-  register unsigned short int memreg = addr >> 13;
+  int memreg = addr >> 13;
   if (PageR[memreg] == IOAREA)
     return (IO_read(addr));
-  else
-    return ((UChar)(PageR[memreg][addr]));
+  else if (__builtin_expect(memreg == n64_cached_page_idx, 1)) {
+    return n64_cached_page_ptr[addr];
+  }
+  return PageR[memreg][addr];
 }
 
 static inline void put_8bit_addr(UInt16 addr, UChar byte) {
@@ -594,27 +612,12 @@ static void n64_run_one_frame(void) {
       &&lab_0xfc, &&lab_0xfd, &&lab_0xfe, &&lab_0xff};
 
   /* Jump to the beginning of the execution loop */
+  static UChar *cached_page_ptr = NULL;
+  static int cached_page_idx = -1;
   goto lab_beg;
 
   {
-    static int instruction_count = 0;
-    static int total_instructions = 0;
-
   lab_end:
-    instruction_count++;
-    total_instructions++;
-
-    /* Debug helpers for execution tracing and loop detection */
-    debug_trace_instruction();
-    debug_detect_infinite_loop();
-
-    /* Log every 10000 instructions on first few frames */
-    if (instruction_count % 10000 == 0 && instruction_count < 100000) {
-      N64_LOG(
-          "CPU: Executed %d instructions, PC=0x%04x, cycles=%d, scanline=%d",
-          instruction_count, reg_pc, cycles, scanline);
-    }
-
     /* HSYNC stuff - count cycles and handle scanline rendering */
     if (cycles > V_HSYNC) {
       CycleNew += cycles;
@@ -634,10 +637,8 @@ static void n64_run_one_frame(void) {
       /* scanline wraps from 262 back to 0 when frame completes */
       if (scanline == 0 && !frame_complete) {
         frame_complete = 1;
-        N64_LOG("CPU: Frame complete after %d instructions, final PC=0x%04x",
-                instruction_count, reg_pc);
-        instruction_count = 0;
-        return; /* Exit after one frame */
+        cached_page_idx = -1; /* Reset cache for safety at frame boundaries */
+        return;               /* Exit after one frame */
       }
     } else if (CycleNew - cyclecountold >= TimerPeriod) {
       cyclecountold = CycleNew;
@@ -648,8 +649,15 @@ static void n64_run_one_frame(void) {
     }
 
   lab_beg:
-    /* Fetch next instruction */
-    codop = PageR[reg_pc >> 13][reg_pc];
+    /* Fetch next instruction with page caching */
+    {
+      int page_idx = reg_pc >> 13;
+      if (__builtin_expect(page_idx != n64_cached_page_idx, 0)) {
+        n64_cached_page_ptr = PageR[page_idx];
+        n64_cached_page_idx = page_idx;
+      }
+      codop = n64_cached_page_ptr[reg_pc];
+    }
 
     /* Jump to instruction handler */
     goto *a_jump_table[codop];
@@ -666,8 +674,7 @@ static void n64_run_one_frame(void) {
 static void n64_main_loop(void) {
   uint32_t frame_count = 0;
   uint32_t last_fps_time = 0;
-  uint32_t current_fps = 0;
-  extern UInt16 *osd_gfx_buffer;
+  uint32_t fps_frame_count = 0;
 
   N64_LOG("Entering main loop, emulator_running=%d", emulator_running);
 
@@ -694,29 +701,56 @@ static void n64_main_loop(void) {
     /* Handle input */
     n64_handle_input();
 
-    /* Set display context for graphics rendering */
-    if (frame_count >= 120) {
+    /* RDP-based Rendering Integration */
+    /* Check if RDP initialization is ready */
+    extern int osd_n64_rdp_is_available(void);
+    if (osd_n64_rdp_is_available()) {
       extern void osd_n64_set_display_context(display_context_t disp);
+      extern void osd_n64_render_frame_rdp(display_context_t disp);
+
       osd_n64_set_display_context(disp);
+      osd_n64_render_frame_rdp(disp);
 
-      /* Clear screen on first emulation frame to remove test pattern */
-      if (frame_count == 120) {
-        graphics_fill_screen(disp, 0x0000); /* Black */
+      /* Begin RDP frame */
+      rdpq_attach(disp, NULL);
+
+      /* Clear screen with RDP using the PCE background color (osd_pal[0]) */
+      uint16_t c16 = osd_pal[0];
+      color_t fill_color =
+          RGBA32(((c16 >> 11) & 0x1F) << 3, ((c16 >> 6) & 0x1F) << 3,
+                 ((c16 >> 1) & 0x1F) << 3, 255); /* Always opaque for clear */
+      rdpq_set_mode_fill(fill_color);
+      rdpq_fill_rectangle(0, 0, N64_SCREEN_WIDTH, N64_SCREEN_HEIGHT);
+
+      /* Run emulator for ONE FRAME - it will now enqueue RDP commands */
+      n64_run_one_frame();
+
+      /* End RDP frame and show display */
+      rdpq_detach_wait();
+    } else {
+      /* Fallback for frame 0 or when RDP is not ready */
+      if (frame_count == 0) {
+        graphics_fill_screen(disp, 0x0000);
       }
-    }
-
-    /* Run emulator for ONE FRAME - it will write to osd_gfx_buffer */
-    if (frame_count >= 120) {
       n64_run_one_frame();
     }
 
-    /* Update display - show what the emulator rendered */
-    n64_update_display();
+    /* Finalize frame */
+    display_show(disp);
 
-    /* FPS counter */
+    /* FPS counter and measurement */
     frame_count++;
+    fps_frame_count++;
     if (frame_count % 60 == 0) {
-      N64_LOG("Frame %lu", frame_count);
+      uint32_t current_time = get_ticks_ms();
+      if (last_fps_time > 0) {
+        uint32_t elapsed = current_time - last_fps_time;
+        float fps = (fps_frame_count * 1000.0f) / elapsed;
+        debugf("Frame %lu - FPS: %.2f (%.1f%% speed)\n", frame_count, fps,
+               (fps / 60.0f) * 100.0f);
+      }
+      last_fps_time = current_time;
+      fps_frame_count = 0;
     }
   }
 
@@ -727,28 +761,37 @@ static void n64_main_loop(void) {
  * Handle controller input
  */
 static void n64_handle_input(void) {
-  controller_scan();
-  struct controller_data keys = get_keys_down();
-  struct controller_data keys_held = get_keys_held();
+  joypad_poll();
+  joypad_buttons_t keys_held = joypad_get_buttons_held(JOYPAD_PORT_1);
+  joypad_buttons_t keys_pressed = joypad_get_buttons_pressed(JOYPAD_PORT_1);
 
   /* Check for exit (L+R+Start) */
-  if (keys_held.c[0].L && keys_held.c[0].R && keys_held.c[0].start) {
+  if (keys_held.l && keys_held.r && keys_held.start) {
     N64_LOG("Exit requested by user");
     emulator_running = false;
     return;
   }
 
+  /* Check for audio toggle (L button) */
+  if (keys_pressed.l) {
+    extern void osd_n64_sound_toggle(void);
+    osd_n64_sound_toggle();
+  }
+
   /* Map N64 controller to PC Engine joypad */
-  extern void osd_n64_input_update(struct controller_data * keys);
-  osd_n64_input_update(&keys_held);
+  /* We need to pass the pressed state to our input update function */
+  /* joypad_buttons_t has individual bit fields for buttons */
+  extern void osd_n64_input_update_new(joypad_buttons_t keys);
+  osd_n64_input_update_new(keys_held);
 }
 
 /*
  * Update the display
  */
 static void n64_update_display(void) {
-  /* Display is already locked in main loop */
-  /* osd_gfx_buffer is already set and emulator has rendered to it */
+  /* Perform RDP or Software rendering of the PC Engine buffer to the N64
+   * display */
+  osd_n64_render_frame(disp);
 
 #if N64_SHOW_FPS
   /* Draw a simple indicator that we're running */
@@ -758,4 +801,3 @@ static void n64_update_display(void) {
   /* Show the display */
   display_show(disp);
 }
-#endif // End of disabled original code

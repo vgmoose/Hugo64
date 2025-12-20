@@ -12,5 +12,6 @@ void osd_n64_sound_shutdown(void);
 /* Sound playback */
 void osd_n64_sound_play(void *buffer, int length);
 void osd_n64_sound_set_volume(int volume);
+void osd_n64_sound_toggle(void);
 
 #endif /* _OSD_N64_SND_H */

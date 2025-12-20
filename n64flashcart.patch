@@ -1,0 +1,58 @@
+diff --git a/src/menu/cart_load.c b/src/menu/cart_load.c
+index 1073ba4d..6ca97693 100644
+--- a/src/menu/cart_load.c
++++ b/src/menu/cart_load.c
+@@ -246,6 +246,10 @@ cart_load_err_t cart_load_emulator (menu_t *menu, cart_load_emu_type_t emu_type,
+             path_push(path, "Press-F.z64");
+             save_type = FLASHCART_SAVE_TYPE_NONE;
+             break;
++        case CART_LOAD_EMU_TYPE_PC_ENGINE:
++            path_push(path, "hugo64.z64");
++            save_type = FLASHCART_SAVE_TYPE_NONE;
++            break;
+     }
+ 
+     if (!file_exists(path_get(path))) {
+diff --git a/src/menu/cart_load.h b/src/menu/cart_load.h
+index 70815886..e03991a3 100644
+--- a/src/menu/cart_load.h
++++ b/src/menu/cart_load.h
+@@ -62,6 +62,8 @@ typedef enum {
+     CART_LOAD_EMU_TYPE_SEGA_GENERIC_8BIT,
+     /** @brief The ROM is designed for a Fairchild Channel F system. */
+     CART_LOAD_EMU_TYPE_FAIRCHILD_CHANNELF,
++    /** @brief The ROM is designed for a PC Engine / TurboGrafx-16 system. */
++    CART_LOAD_EMU_TYPE_PC_ENGINE,
+ } cart_load_emu_type_t;
+ 
+ /**
+diff --git a/src/menu/views/load_emulator.c b/src/menu/views/load_emulator.c
+index 4a1861da..0558aee0 100644
+--- a/src/menu/views/load_emulator.c
++++ b/src/menu/views/load_emulator.c
+@@ -11,6 +11,7 @@ static const char *emu_gameboy_rom_extensions[] = { "gb", NULL };
+ static const char *emu_gameboy_color_rom_extensions[] = { "gbc", NULL };
+ static const char *emu_sega_8bit_rom_extensions[] = { "sms", "gg", "sg", NULL };
+ static const char *emu_fairchild_channelf_rom_extensions[] = { "chf", NULL };
++static const char *emu_pc_engine_rom_extensions[] = {"pce", NULL};
+ 
+ static cart_load_emu_type_t emu_type;
+ 
+@@ -28,6 +29,8 @@ static char *format_emulator_name (cart_load_emu_type_t emulator_info) {
+             return "SEGA 8bit system";
+         case CART_LOAD_EMU_TYPE_FAIRCHILD_CHANNELF:
+             return "Fairchild Channel F";
++        case CART_LOAD_EMU_TYPE_PC_ENGINE:
++            return "PC Engine / TurboGrafx-16";
+         default:
+             return "Unknown";
+     }
+@@ -128,6 +131,8 @@ void view_load_emulator_init (menu_t *menu) {
+         emu_type = CART_LOAD_EMU_TYPE_SEGA_GENERIC_8BIT;
+     } else if (file_has_extensions(path_get(path), emu_fairchild_channelf_rom_extensions)) {
+         emu_type = CART_LOAD_EMU_TYPE_FAIRCHILD_CHANNELF;
++    } else if (file_has_extensions(path_get(path), emu_pc_engine_rom_extensions)) {
++        emu_type = CART_LOAD_EMU_TYPE_PC_ENGINE;
+     } else {
+         menu_show_error(menu, "Unsupported ROM");
+     }

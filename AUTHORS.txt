@@ -39,3 +39,8 @@ PSPHUGO - Port of Hu-go on PSP
 
   Ludovic Jacomme alias Zx-81 zx81.zx81(at)gmail.com
   Homepage: http://zx81.zx81.free.fr
+
+HUGO64 - Port of Hu-go on N64
+
+  vgmoose - https://vgmoose.dev
+

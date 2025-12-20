@@ -7,15 +7,22 @@ The code in this repo is a stiching-together of the PSP port of Hugo64 (PSP-Hugo
 To compile:
 
 1. Setup a [libdragon](https://libdragon.dev) dev environment
-2. Place your .pce rom in `./filesystem/target.pce`
+2. (Optional) Place your .pce rom in `./filesystem/target.pce`
 3. Run `make -f Makefile.n64`
 
 If successful, you should have a `hugo64.n64` file in the root directory. This can be booted in [ares](https://ares-emu.net) or on hardware via [SummerCart64](https://summercart64.dev).
 
-**TODO:** Add support for choosing .pce roms from the filesystem.
+**TODO:** Add support for choosing .pce roms from the filesystem directly.
 
 ## Performance
-HuCard ROMs are supported, but CD support is not yet implemented. Most games currently lag due likely due to inefficiencies in the N64 drawing logic. This may be fixable in the future with N64-specific optimizations!
+HuCard ROMs are supported, but CD support is not yet implemented. Most games currently lag due likely due to inefficiencies in the N64 drawing logic, or the main emulation loop.
+
+The emulator currently runs at about ~25% of full speed in Galaga '90. I'm new to N64 development, so please feel free to build on this repo and add new features or improve performance!
+
+## Download
+There is no stable release yet, but you can download the latest WIP builds from this [nightly link](https://nightly.link/vgmoose/Hugo64/workflows/build/main).
+
+Also included is a build of N64FlashcartMenu with `.pce` launching support added in, if the `hugo64.z64` file is copied to `/menu/emulators` on SD.
 
 ## Credits
 Hugo64 is licensed under the GPLv2. See each individual credits of the original ports below for more details.

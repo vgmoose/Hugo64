@@ -43,3 +43,22 @@ jobs:
       with:
         name: hugo64.z64
         path: hugo64.z64
+
+  build-N64FlashcartMenu:
+    runs-on: ubuntu-latest
+    container: ghcr.io/dragonminded/libdragon:latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build N64FlashcartMenu
+      run: |
+        git clone https://github.com/Polprzewodnikowy/N64FlashcartMenu.git
+        cd N64FlashcartMenu/libdragon
+        ./build.sh
+        cd ..
+        git apply ../patches/N64FlashcartMenu.patch
+        make
+    - name: Upload N64FlashcartMenu build (with PCE support)
+      uses: actions/upload-artifact@v4
+      with:
+        name: N64FlashcartMenu.z64
+        path: N64FlashcartMenu.z64

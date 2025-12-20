@@ -81,26 +81,36 @@ CheckSprites (void)
     Return:nothing, but updates VRAM2
 
 *****************************************************************************/
+/* N64: Make non-static for RDP rendering */
+#ifdef N64
+void plane2pixel(int no) {
+#else
 static void plane2pixel(int no) {
-  UChar *C = VRAM + no * 32;
-  UInt32 *C2 = ((UInt32 *)VRAM2) + no * 8;
+#endif
+  UChar *C = VRAM + (no << 5);
+  UChar *C2 = VRAM2 + (no << 5);
 
-  int len = 8;
-  while (len-- > 0) {
-    UInt32 L;
-    UInt32 M = *C++;
-    L = ((M & 0x88) >> 3) | ((M & 0x44) << 6) | ((M & 0x22) << 15) |
-        ((M & 0x11) << 24);
-    M = *C++;
-    L |= ((M & 0x88) >> 2) | ((M & 0x44) << 7) | ((M & 0x22) << 16) |
-         ((M & 0x11) << 25);
-    M = C[14];
-    L |= ((M & 0x88) >> 1) | ((M & 0x44) << 8) | ((M & 0x22) << 17) |
-         ((M & 0x11) << 26);
-    M = C[15];
-    L |= ((M & 0x88)) | ((M & 0x44) << 9) | ((M & 0x22) << 18) |
-         ((M & 0x11) << 27);
-    *C2++ = L;
+  for (int y = 0; y < 8; y++) {
+    /* Tiles are interleaved:
+       Plane 0 and 1 are in the first 16 bytes (even/odd)
+       Plane 2 and 3 are in the next 16 bytes (even/odd) */
+    UChar p0 = C[y << 1];
+    UChar p1 = C[(y << 1) + 1];
+    UChar p2 = C[(y << 1) + 16];
+    UChar p3 = C[(y << 1) + 17];
+
+    for (int x = 0; x < 8; x += 2) {
+      int b_left = 7 - x;
+      int b_right = 6 - x;
+
+      UChar left = ((p3 >> b_left) & 1) << 3 | ((p2 >> b_left) & 1) << 2 |
+                   ((p1 >> b_left) & 1) << 1 | ((p0 >> b_left) & 1);
+
+      UChar right = ((p3 >> b_right) & 1) << 3 | ((p2 >> b_right) & 1) << 2 |
+                    ((p1 >> b_right) & 1) << 1 | ((p0 >> b_right) & 1);
+
+      C2[(y << 2) + (x >> 1)] = (left << 4) | right;
+    }
   }
 }
 
@@ -114,29 +124,44 @@ static void plane2pixel(int no) {
 
 *****************************************************************************/
 
+/* N64: Make non-static for RDP rendering */
+#ifdef N64
+void sp2pixel(int no) {
+#else
 static void sp2pixel(int no) {
-  UChar M;
-  UChar *C;
-  UInt32 *C2;
-  C = &VRAM[no * 128];
-  C2 = ((UInt32 *)VRAMS) + no * 32;
-  int len = 32;
-  while (len-- > 0) {
-    UInt32 L;
-    M = C[0];
-    L = ((M & 0x88) >> 3) | ((M & 0x44) << 6) | ((M & 0x22) << 15) |
-        ((M & 0x11) << 24);
-    M = C[32];
-    L |= ((M & 0x88) >> 2) | ((M & 0x44) << 7) | ((M & 0x22) << 16) |
-         ((M & 0x11) << 25);
-    M = C[64];
-    L |= ((M & 0x88) >> 1) | ((M & 0x44) << 8) | ((M & 0x22) << 17) |
-         ((M & 0x11) << 26);
-    M = C[96];
-    L |= ((M & 0x88)) | ((M & 0x44) << 9) | ((M & 0x22) << 18) |
-         ((M & 0x11) << 27);
-    *C2++ = L;
-    C++;
+#endif
+  UChar *C = VRAM + (no << 7);
+  UChar *C2 = VRAMS + (no << 7);
+
+  for (int y = 0; y < 16; y++) {
+    /* Each plane is 32 bytes (16x16 = 256 bits = 32 bytes) */
+    /* Rows are 2 bytes wide in each plane */
+    UChar *p0 = C + (y << 1);
+    UChar *p1 = p0 + 32;
+    UChar *p2 = p0 + 64;
+    UChar *p3 = p0 + 96;
+
+    for (int x_byte = 0; x_byte < 2; x_byte++) {
+      /* N64: Swap source byte order to fix bisected sprites */
+      int src_x_byte = 1 - x_byte;
+      UChar b0 = p0[src_x_byte];
+      UChar b1 = p1[src_x_byte];
+      UChar b2 = p2[src_x_byte];
+      UChar b3 = p3[src_x_byte];
+
+      for (int x = 0; x < 8; x += 2) {
+        int b_left = 7 - x;
+        int b_right = 6 - x;
+
+        UChar left = ((b3 >> b_left) & 1) << 3 | ((b2 >> b_left) & 1) << 2 |
+                     ((b1 >> b_left) & 1) << 1 | ((b0 >> b_left) & 1);
+
+        UChar right = ((b3 >> b_right) & 1) << 3 | ((b2 >> b_right) & 1) << 2 |
+                      ((b1 >> b_right) & 1) << 1 | ((b0 >> b_right) & 1);
+
+        C2[(y << 3) + (x_byte << 2) + (x >> 1)] = (left << 4) | right;
+      }
+    }
   }
 }
 
@@ -154,20 +179,21 @@ static void sp2pixel(int no) {
 *****************************************************************************/
 void RefreshLine(int Y1, int Y2) {
   int X1, XW, Line;
-  int x, y, h, offset, Shift;
+  int x, y, h, offset;
   UInt16 *PP;
-
-  static int refresh_log = 0;
-  if (refresh_log < 10) {
-    printf("RefreshLine(%d,%d) frame=%d: ScreenON=%d, bg_w=%d, screen_w=%d\n",
-           Y1, Y2, frame, ScreenON, io.bg_w, io.screen_w);
-    refresh_log++;
-  }
 
   // TEMPORARY HACK: Render even if screen is off (for debugging)
   // if (!(ScreenON && BGONSwitch)) return;
   if (!BGONSwitch)
     return; // Only check BGONSwitch, ignore ScreenON
+
+  /* N64: Hardware-accelerated tile rendering */
+  extern int osd_n64_rdp_is_active(void);
+  if (osd_n64_rdp_is_active()) {
+    extern void RefreshLine_RDPQ(int Y1, int Y2);
+    RefreshLine_RDPQ(Y1, Y2);
+    return;
+  }
 
   Y2++;
   PP = osd_gfx_buffer + XBUF_WIDTH * Y1;
@@ -180,7 +206,6 @@ void RefreshLine(int Y1, int Y2) {
   y >>= 3;
   PP -= ScrollX & 7;
   XW = io.screen_w / 8 + 1;
-  Shift = ScrollX & 7;
 
   for (Line = Y1; Line < Y2; y++) {
     x = ScrollX / 8;
@@ -198,60 +223,11 @@ void RefreshLine(int Y1, int Y2) {
 
       // Use bg_w for x wrapping (supports scrolling)
       x &= io.bg_w - 1;
-
-#ifdef N64
-      // Calculate BAT address for debugging
-      static int bat_addr_log = 0;
-      if (bat_addr_log < 10 && Y1 == 0 && X1 < 5) {
-        N64_LOG("BAT read: y=%d, x=%d, bg_w=%d, offset=%d (0x%04x)", y, x,
-                io.bg_w, (y * io.bg_w) + x, (y * io.bg_w) + x);
-        bat_addr_log++;
-      }
-#endif
-
       no = p_vram[x];
-
 #ifdef BIG_ENDIAN_SYSTEM
-      // ENDIANNESS FIX!
-      // VRAM is written as little-endian bytes (low byte first, high byte
-      // second) But we read it as UInt16* which on big-endian N64 byte-swaps
-      // the value! Example: ROM writes 0x1615 -> VRAM has [0x15][0x16]
-      //          N64 reads as UInt16* -> gets 0x1516 (WRONG!)
-      // Fix: Swap bytes back to get correct value
       no = ((no & 0xFF) << 8) | ((no >> 8) & 0xFF);
-
-      static int endian_fix_log = 0;
-      if (endian_fix_log < 5 && Y1 == 0 && X1 < 3) {
-        N64_LOG("VRAM endian fix: raw=0x%04x, swapped=0x%04x, tile=%d, pal=%d",
-                p_vram[x], no, no & 0x7FF, no >> 12);
-        endian_fix_log++;
-      }
 #endif
-
       R = &Pal[(no >> 12) * 16];
-
-#ifdef N64
-      static int tile_log_count = 0;
-      if (tile_log_count < 10 && Y1 == 0 && X1 == 0) {
-        int pal_num = (no >> 12);
-        N64_LOG("Tile: no=0x%03x, pal=%d, R=Pal[%d], R[0]=%d, R[1]=%d",
-                no & 0x7FF, pal_num, pal_num * 16, R[0], R[1]);
-        tile_log_count++;
-      }
-
-      // BAT debugging - log BAT entries and background dimensions
-      static int bat_log_count = 0;
-      if (bat_log_count < 20 && Y1 == 0) {
-        int tile_index = no & 0x7FF;
-        int palette = (no >> 12);
-        N64_LOG("BAT[x=%d,y=%d]: entry=0x%04x, tile=%d, pal=%d, "
-                "bg_w=%d, bg_h=%d, ScrollX=%d, ScrollY=%d",
-                x, y, no, tile_index, palette, io.bg_w, io.bg_h, ScrollX,
-                ScrollY);
-        bat_log_count++;
-      }
-#endif
-
       no &= 0x7FF;
 
 #if 0 // LUDO: FOR_TEST
@@ -277,17 +253,6 @@ void RefreshLine(int Y1, int Y2) {
         if (!J)
           continue;
         L = *C2;
-
-#ifdef N64
-        static int pixel_log_count = 0;
-        if (pixel_log_count < 5 && J) {
-          int c0 = (L >> 4) & 0xf;
-          printf("[N64] Pixel: L=0x%08x, c0=%d, R[c0]=%d, "
-                 "osd_pal[R[c0]]=0x%04x\\n",
-                 L, c0, R[c0], osd_pal[R[c0]]);
-          pixel_log_count++;
-        }
-#endif
 
         if (J & 0x80)
           P[0] = PAL((L >> 4) & 0xf);
@@ -382,7 +347,7 @@ void PutSprite(UInt16 *P, UChar *C, UInt32 *C2, UChar *R, int h, int inc) {
   }
 }
 
-void PutSpriteHandleFull(UChar *P, UChar *C, UInt32 *C2, UChar *R, int h,
+void PutSpriteHandleFull(UInt16 *P, UChar *C, UInt32 *C2, UChar *R, int h,
                          int inc) {
   int i, J;
   UInt32 L;
@@ -779,6 +744,14 @@ draw fg or bg sprites) Return: absolutly nothing
 *****************************************************************************/
 
 void RefreshSpriteExact(int Y1, int Y2, UChar bg) {
+  /* N64: Hardware-accelerated sprite rendering */
+  extern int osd_n64_rdp_is_active(void);
+  if (osd_n64_rdp_is_active()) {
+    extern void RefreshSprite_RDPQ(int Y1, int Y2, int bg);
+    RefreshSprite_RDPQ(Y1, Y2, (int)bg);
+    return;
+  }
+
   int n;
   SPR *spr;
   static int usespbg = 0;
@@ -934,33 +907,9 @@ extern char *sbuf[];
 
 *****************************************************************************/
 void RefreshScreen() {
-  static UChar loc_cnt = 0;
-
   hugo_render_update();
   psp_update_keys();
 
-  // if (++loc_cnt & 0x1) {
-  UInt32 c = osd_pal[Pal[0]];
-  c = (c << 16) | c;
-  UInt32 *p = (UInt32 *)osd_gfx_buffer;
-  int height = io.screen_h;
-  int width = io.screen_w >> 1;
-  while (height-- > 0) {
-    int len = width;
-    while (len-- > 0)
-      *p++ = c;
-    p += (XBUF_WIDTH >> 1) - width;
-  }
-  p = (UInt32 *)SPM;
-  height = 60 * XBUF_WIDTH;
-  while (height-- > 0)
-    *p++ = 0x0;
-  // memset (osd_gfx_buffer, Pal[0], 240 * XBUF_WIDTH * 2);
-  // memset (SPM, 0, 240 * XBUF_WIDTH);
-  // }
-#if 0
-  memset (osd_gfx_buffer + MinLine * WIDTH, Pal[0],
-        (MaxLine - MinLine) * WIDTH);
-  memset (SPM + MinLine * WIDTH, 0, (MaxLine - MinLine) * WIDTH);
-#endif
+  /* Sprite priority mask needs to be cleared for the next frame */
+  memset(SPM_raw, 0, XBUF_WIDTH * XBUF_HEIGHT);
 }

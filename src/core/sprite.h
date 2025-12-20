@@ -4,6 +4,7 @@
 #include "cleantyp.h"
 #include "mix.h"
 #include "pce.h"
+#include "sys_gfx.h"
 
 typedef struct {
   short y, x, no, atr;
@@ -38,16 +39,12 @@ extern UChar BGONSwitch;
 extern UChar SPONSwitch;
 /* Do we have to draw sprites ? */
 
-extern UInt16 *ods_pal;
-
-#define PAL(c) osd_pal[R[c]]
+#define PAL(c) osd_pal[(R >= SPal ? 256 : 0) + R[c]]
 #define SPal (Pal + 256)
 
 #define MinLine io.minline
 #define MaxLine io.maxline
 
-// #define ScrollX	io.scroll_x
-// #define ScrollY io.scroll_y
 #define ScrollX io.VDC[BXR].W
 #define ScrollY io.VDC[BYR].W
 extern int ScrollYDiff;
@@ -56,60 +53,11 @@ extern int oldScrollX;
 extern int oldScrollY;
 extern int oldScrollYDiff;
 
-/*
-####################################
-####################################
-####################################
-####################################
-2KILL :: BEGIN
-####################################
-####################################
-####################################
-####################################
-*/
-#ifdef ALLEGRO
-
-extern BITMAP *dirty_spr[0x20000 / 32];
-// Used for precalculation of sprites, VRAMSIZE/32 is for # of sprite
-
-#endif
-/*
-####################################
-####################################
-####################################
-####################################
-2KILL :: END
-####################################
-####################################
-####################################
-####################################
-*/
-
 extern char exact_putspritem;
 // do we use a slow but precise function to draw certain sprites
 
 extern int frame;
 // number of frame displayed
-
-// extern void (*PutSpriteMaskedFunction)(byte *P,byte *C,unsigned	long
-// *C2,byte *R,int h,int inc,byte *M,byte pr);
-//  the general function for *masked
-
-// extern void (*PutSpriteMakeMaskedFunction)(byte *P,byte *C,unsigned	long
-// *C2,byte *R,int h,int inc,byte *M,byte pr);
-//  the general function for *makemasked*
-
-// extern void PutSpriteM(byte *P,byte *C,unsigned	long *C2,byte *R,int
-// h,int inc,byte *M,byte pr);
-//  the exact function
-
-// extern void PutSpriteMakeMask(byte *P,byte *C,unsigned	long *C2,byte
-// *R,int h,int inc,byte *M,byte pr);
-//  the exact function
-
-// extern void PutSprite(byte *P,byte *C,unsigned	long *C2,byte *R,int
-// h,int inc);
-//  the simplified function
 
 extern void RefreshSpriteExact(int, int, unsigned char);
 // The true refreshing function

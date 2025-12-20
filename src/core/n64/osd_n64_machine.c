@@ -26,7 +26,7 @@ extern UChar *ac_extra_mem;
 
 /* Graphics buffers (defined here for N64) */
 UInt16 *osd_gfx_buffer = NULL; /* PC Engine framebuffer */
-UInt16 osd_pal[256];           /* Palette (declared as UInt16 in sys_gfx.h) */
+UInt16 osd_pal[512];           /* Palette (declared as UInt16 in sys_gfx.h) */
 
 /* Sound update function pointers */
 void (*update_sound[4])() = {NULL, NULL, NULL, NULL};
@@ -185,15 +185,15 @@ int osd_init_machine(void) {
   osd_n64_machine_init();
 
   /* Allocate graphics buffer (PC Engine screen: 512x256 max) */
-  /* Allocates as UChar (8-bit palette indices), not UInt16 */
+  /* Allocates as UInt16 (16-bit colors) */
   osd_gfx_buffer =
       (UInt16 *)N64_CALLOC(XBUF_WIDTH * XBUF_HEIGHT, sizeof(UInt16));
   if (!osd_gfx_buffer) {
     N64_ERROR("Failed to allocate graphics buffer");
     return 0;
   }
-  N64_LOG("Allocated graphics buffer at %p (%d x %d bytes)", osd_gfx_buffer,
-          XBUF_WIDTH, XBUF_HEIGHT);
+  N64_LOG("Allocated 16-bit graphics buffer at %p (%d x %d pixels)",
+          osd_gfx_buffer, XBUF_WIDTH, XBUF_HEIGHT);
 
   return 1; /* Success */
 }

@@ -1,6 +1,8 @@
 #ifndef _INCLUDE_SYS_GFX_H
 #define _INCLUDE_SYS_GFX_H
 
+#include "cleantyp.h"
+
 /*
  * Gfx section
  *
@@ -21,7 +23,7 @@
  * Its size must be OSD_GFX_WIDTH * OSD_GFX_HEIGHT
  */
 extern UInt16 *osd_gfx_buffer;
-extern UInt16 osd_pal[256];
+extern UInt16 osd_pal[512];
 
 /*
  * osd_gfx_driver
@@ -47,7 +49,7 @@ extern osd_gfx_driver osd_gfx_driver_list[];
  *
  * Set the 'index' color to components r,b,g
  */
-void osd_gfx_set_color(UChar index, UChar r, UChar g, UChar b);
+void osd_gfx_set_color(UInt16 index, UChar r, UChar g, UChar b);
 
 /*
  * osd_gfx_savepict

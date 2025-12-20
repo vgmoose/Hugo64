@@ -22,7 +22,7 @@
 /**************************************************************************/
 
 #ifdef N64
-#include "n64_config.h"
+#include "../n64_config.h"
 #include <libdragon.h>
 #endif
 
@@ -274,8 +274,6 @@ static void load_gfx_context_1() {
         Refresh* draw things from min to max line given, with max exclusive
 */
 void render_lines(int min_line, int max_line) {
-  printf("render_lines(%d,%d) frame=%d\n", min_line, max_line, frame);
-
   save_gfx_context_1();
   load_gfx_context_0();
 
@@ -303,11 +301,13 @@ UChar Loop6502() {
   static int call_count = 0;
   UChar return_value = INT_NONE;
 
+  /*
   if (call_count++ % 1000 == 0) {
     printf("CORE: Loop6502 call %d, scanline=%d, screen_h=%d, min=%d, max=%d\n",
            call_count, scanline, io.screen_h, io.vdc_min_display,
            io.vdc_max_display);
   }
+  */
 
   io.vdc_status &= ~(VDC_RasHit | VDC_SATBfinish);
 
@@ -353,7 +353,6 @@ UChar Loop6502() {
   } else if (scanline < 14 + 242) {
 
     if (scanline == 14) {
-
       last_display_counter = 0;
       display_counter = 0;
       ScrollYDiff = 0;
@@ -361,6 +360,39 @@ UChar Loop6502() {
 
       // Signal that we've left the VBlank area
       io.vdc_status &= ~VDC_InVBlank;
+
+      /* N64: Re-adding CPU clear because trails appear without it.
+       * Tiles with transparency (J=0) don't overwrite the buffer.
+       *
+       * NOTE: If RDP rendering is active, we bypass this because
+       * RDP clears the screen and we don't use this buffer!
+       */
+      extern int osd_n64_rdp_is_active(void);
+      if (osd_gfx_buffer && !osd_n64_rdp_is_active()) {
+        UInt16 clear_col = osd_pal[0];
+        int active_width = io.screen_w > 0 ? io.screen_w : 256;
+        int active_height = io.screen_h > 0 ? io.screen_h : 224;
+
+        if (active_width > XBUF_WIDTH)
+          active_width = XBUF_WIDTH;
+        if (active_height > XBUF_HEIGHT)
+          active_height = XBUF_HEIGHT;
+
+        /* Optimized clear using 32-bit writes (2 pixels at once) */
+        uint32_t pattern = (clear_col << 16) | clear_col;
+        uint16_t *buffer = osd_gfx_buffer;
+        int words = active_width / 2;
+
+        for (int y = 0; y < active_height; y++) {
+          uint32_t *line32 = (uint32_t *)(buffer + (y * XBUF_WIDTH));
+          for (int x = 0; x < words; x++) {
+            line32[x] = pattern;
+          }
+          if (active_width & 1) {
+            buffer[y * XBUF_WIDTH + active_width - 1] = clear_col;
+          }
+        }
+      }
     }
 
     if (scanline == io.vdc_min_display) {

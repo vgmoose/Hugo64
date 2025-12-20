@@ -682,30 +682,6 @@ static inline int adc_zpindx(void) {
     }                                                                          \
   } while (0)
 
-#ifdef N64
-#define bne()                                                                  \
-  do {                                                                         \
-    reg_p &= ~FL_T;                                                            \
-    static int bne_log = 0;                                                    \
-    if (bne_log < 50) {                                                        \
-      Char offset = (Char)imm_operand(reg_pc + 1);                             \
-      UInt16 target = reg_pc + offset + 2;                                     \
-      int will_branch = !(reg_p & FL_Z);                                       \
-      N64_LOG("[CPU_BRANCH] PC=0x%04x: BNE Z=%d, %s to 0x%04x (offset=%d)",    \
-              reg_pc, (reg_p & FL_Z) ? 1 : 0,                                  \
-              will_branch ? "TAKING" : "NOT taking",                           \
-              will_branch ? target : (reg_pc + 2), offset);                    \
-      bne_log++;                                                               \
-    }                                                                          \
-    if (reg_p & FL_Z) {                                                        \
-      reg_pc += 2;                                                             \
-      cycles += 2;                                                             \
-    } else {                                                                   \
-      reg_pc += (Char)imm_operand(reg_pc + 1) + 2;                             \
-      cycles += 4;                                                             \
-    }                                                                          \
-  } while (0)
-#else
 #define bne()                                                                  \
   do {                                                                         \
     reg_p &= ~FL_T;                                                            \
@@ -717,7 +693,6 @@ static inline int adc_zpindx(void) {
       cycles += 4;                                                             \
     }                                                                          \
   } while (0)
-#endif
 
 #define bpl()                                                                  \
   do {                                                                         \

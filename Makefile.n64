@@ -73,8 +73,9 @@ INCLUDES = \
 	-I$(CORE_DIR) \
 	-I$(N64_OSD_DIR)
 
-# Compiler flags
-CFLAGS += -std=gnu99 -O2 -Wall -Wno-unused-variable -Wno-unused-function
+CFLAGS += -std=gnu99 -O3 -ffast-math
+CFLAGS += -march=vr4300 -mtune=vr4300
+CFLAGS += -Wall -Wno-unused-variable -Wno-unused-function
 CFLAGS += -Wno-address  # Suppress pointer comparison warnings
 CFLAGS += -G0  # Disable small-data section optimization
 CFLAGS += $(INCLUDES)
@@ -89,7 +90,7 @@ CFLAGS += -DNO_ALLEGRO
 CFLAGS += -DNO_SEAL_SOUND
 CFLAGS += -fno-exceptions  # Disable C++ exceptions (we're pure C)
 
-# Linker flags (no --gc-sections or --wrap for this GCC version)
+# Linker flags
 LDFLAGS = -march=vr4300 -mtune=vr4300 -nostartfiles
 
 # Assets for DFS (Dragon File System)

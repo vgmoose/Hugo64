@@ -40,7 +40,7 @@
 /* Audio configuration */
 #define N64_AUDIO_FREQUENCY 44100
 #define N64_AUDIO_CHANNELS 2 /* Stereo */
-#define N64_AUDIO_BUFFERS 4
+#define N64_AUDIO_BUFFERS 8
 #define N64_AUDIO_BUFFER_SIZE 1024
 
 /* Performance settings */
@@ -138,6 +138,9 @@ typedef enum {
   do {                                                                         \
   } while (0)
 #endif
+
+/* RDP-specific logging */
+#define N64_RDP_LOG(fmt, ...) debugf("[N64-RDP] " fmt "\n", ##__VA_ARGS__)
 
 #if N64_VERBOSE_LOGGING
 #define N64_VERBOSE(fmt, ...) debugf("[N64-V] " fmt "\n", ##__VA_ARGS__)

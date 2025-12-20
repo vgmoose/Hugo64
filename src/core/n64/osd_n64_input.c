@@ -5,17 +5,18 @@
  */
 
 #include <libdragon.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "../n64_config.h"
-#include "hard_pce.h"
+#include "../../n64_config.h"
+#include "../hard_pce.h"
+#include "../pce.h"
 #include "osd_n64_input.h"
 
 /* PC Engine joypad state */
 static uint8_t pce_joypad[5] = {0, 0, 0, 0, 0}; /* Support up to 5 players */
 
-/* PC Engine button bit positions (for bit shifting) */
 /* PC Engine button bit positions (for bit shifting) */
 /* NOTE: hard_pce.c expects:
  * SEL=0: Buttons (I, II, SEL, RUN) -> Bits 0-3
@@ -30,24 +31,6 @@ static uint8_t pce_joypad[5] = {0, 0, 0, 0, 0}; /* Support up to 5 players */
 #define PCE_BTN_DOWN 6
 #define PCE_BTN_LEFT 7
 
-/* Button mapping */
-static const struct {
-  uint32_t n64_button;
-  uint8_t pce_button;
-} button_map[] = {
-    /* D-Pad */
-    {0, PCE_BTN_UP},    /* Will use keys.c[0].up */
-    {0, PCE_BTN_DOWN},  /* Will use keys.c[0].down */
-    {0, PCE_BTN_LEFT},  /* Will use keys.c[0].left */
-    {0, PCE_BTN_RIGHT}, /* Will use keys.c[0].right */
-
-    /* Buttons */
-    {0, PCE_BTN_I},      /* B button */
-    {0, PCE_BTN_II},     /* A button */
-    {0, PCE_BTN_SELECT}, /* Z button */
-    {0, PCE_BTN_RUN},    /* START button */
-};
-
 /*
  * Initialize input system
  */
@@ -59,31 +42,55 @@ void osd_n64_input_init(void) {
 
   /* Initialize io.JOY[] to all buttons released (active-low, so 0xFF) */
   for (int i = 0; i < 5; i++) {
-    io.JOY[i] = 0xFF; /* All buttons released */
+    io.JOY[i] = 0x00; /* Active-high in storage, hard_pce.c will XOR */
   }
 
   N64_LOG("N64 input layer initialized");
 }
 
 /*
- * Update input state from N64 controller
+ * Update input state from N64 controller (Modern API)
  */
-void osd_n64_input_update(struct controller_data *keys) {
-  if (!keys) {
-    return;
-  }
-
-  /* Access the global io structure */
-  /* io is a macro that expands to (*p_io), so we don't need to declare it */
-
+void osd_n64_input_update_new(joypad_buttons_t keys) {
   /* PC Engine joypad internal storage is Active-High (1 = pressed, 0 =
-   * released) */
-  /* because hard_pce.c XORs it with 0xFF when reading. */
+   * released) because hard_pce.c XORs it with 0xFF when reading. */
 
   /* Start with all buttons released (0) */
   uint8_t joypad = 0x00;
 
   /* Map D-Pad (Active-High) */
+  if (keys.d_up)
+    joypad |= (1 << PCE_BTN_UP);
+  if (keys.d_down)
+    joypad |= (1 << PCE_BTN_DOWN);
+  if (keys.d_left)
+    joypad |= (1 << PCE_BTN_LEFT);
+  if (keys.d_right)
+    joypad |= (1 << PCE_BTN_RIGHT);
+
+  /* Map buttons (Active-High) */
+  if (keys.b)
+    joypad |= (1 << PCE_BTN_I); /* B -> I */
+  if (keys.a)
+    joypad |= (1 << PCE_BTN_II); /* A -> II */
+  if (keys.z)
+    joypad |= (1 << PCE_BTN_SELECT); /* Z -> SELECT */
+  if (keys.start)
+    joypad |= (1 << PCE_BTN_RUN); /* START -> RUN */
+
+  /* Update emulator joypad state for player 1 */
+  io.JOY[0] = joypad;
+  pce_joypad[0] = joypad;
+}
+
+/* Legacy API support */
+void osd_n64_input_update(struct controller_data *keys) {
+  if (!keys) {
+    return;
+  }
+
+  uint8_t joypad = 0x00;
+
   if (keys->c[0].up)
     joypad |= (1 << PCE_BTN_UP);
   if (keys->c[0].down)
@@ -93,37 +100,21 @@ void osd_n64_input_update(struct controller_data *keys) {
   if (keys->c[0].right)
     joypad |= (1 << PCE_BTN_RIGHT);
 
-  /* Map buttons (Active-High) */
   if (keys->c[0].B)
-    joypad |= (1 << PCE_BTN_I); /* B -> I */
+    joypad |= (1 << PCE_BTN_I);
   if (keys->c[0].A)
-    joypad |= (1 << PCE_BTN_II); /* A -> II */
+    joypad |= (1 << PCE_BTN_II);
   if (keys->c[0].Z)
-    joypad |= (1 << PCE_BTN_SELECT); /* Z -> SELECT */
+    joypad |= (1 << PCE_BTN_SELECT);
   if (keys->c[0].start)
-    joypad |= (1 << PCE_BTN_RUN); /* START -> RUN */
+    joypad |= (1 << PCE_BTN_RUN);
 
-  /* Update emulator joypad state for player 1 */
   io.JOY[0] = joypad;
-
-  /* Also update internal state for compatibility */
   pce_joypad[0] = joypad;
-
-  /* Log input occasionally for debugging */
-  static int input_log_count = 0;
-  if (joypad != 0x00 && input_log_count < 20) {
-    N64_LOG("[INPUT] Joypad[0]=0x%02x (Up=%d Down=%d Left=%d Right=%d A=%d "
-            "B=%d Start=%d Z=%d)",
-            joypad, keys->c[0].up, keys->c[0].down, keys->c[0].left,
-            keys->c[0].right, keys->c[0].A, keys->c[0].B, keys->c[0].start,
-            keys->c[0].Z);
-    input_log_count++;
-  }
 }
 
 /*
  * Get PC Engine joypad state
- * Called by the emulator core
  */
 uint8_t osd_n64_get_joypad(int player) {
   if (player < 0 || player >= 5) {
@@ -151,7 +142,4 @@ int osd_init_input(void) {
   return 0; /* Success */
 }
 
-void osd_shutdown_input(void) {
-  N64_LOG("OSD: Shutting down input...");
-  /* Nothing to cleanup for N64 input */
-}
+void osd_shutdown_input(void) { N64_LOG("OSD: Shutting down input..."); }

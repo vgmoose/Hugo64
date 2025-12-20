@@ -1452,27 +1452,41 @@ void IO_write(UInt16 A, UChar V) {
         UChar c;
         int i, n;
         n = io.vce_reg.W;
-        c = io.VCE[n].W >> 1;
+
+        /* N64 Optimization: Update RDP palette */
+        UInt16 pce_col = io.VCE[n].W;
+        UChar r = (pce_col >> 3) & 7;
+        UChar g = (pce_col >> 6) & 7;
+        UChar b = (pce_col & 7);
+
         if (n == 0) {
           for (i = 0; i < 256; i += 16)
-            Pal[i] = c;
-        } else if (n & 15)
-          Pal[n] = c;
+            osd_gfx_set_color(i, r, g, b);
+        } else {
+          osd_gfx_set_color(n, r, g, b);
+        }
       }
       return;
-
     case 5:
       io.VCE[io.vce_reg.W].B.h = V;
       {
-        UChar c;
         int i, n;
         n = io.vce_reg.W;
-        c = io.VCE[n].W >> 1;
+
+        /* N64 Optimization: Update RDP palette */
+        /* PC Engine color: 3-bit G (8-6), 3-bit R (5-3), 3-bit B (2-0) */
+        UInt16 pce_col = io.VCE[n].W;
+        UChar r = (pce_col >> 3) & 7;
+        UChar g = (pce_col >> 6) & 7;
+        UChar b = (pce_col & 7);
+
+        /* Map 512 PCE colors to 256 N64 colors (BG + SP shared for now) */
         if (n == 0) {
           for (i = 0; i < 256; i += 16)
-            Pal[i] = c;
-        } else if (n & 15)
-          Pal[n] = c;
+            osd_gfx_set_color(i, r, g, b);
+        } else {
+          osd_gfx_set_color(n, r, g, b);
+        }
       }
       io.vce_reg.W = (io.vce_reg.W + 1) & 0x1FF;
       return;
