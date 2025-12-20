@@ -55,7 +55,7 @@ jobs:
         cd N64FlashcartMenu/libdragon
         ./build.sh
         cd ..
-        git apply ../patches/N64FlashcartMenu.patch
+        git apply ../n64flashcart.patch
         make
     - name: Upload N64FlashcartMenu build (with PCE support)
       uses: actions/upload-artifact@v4
