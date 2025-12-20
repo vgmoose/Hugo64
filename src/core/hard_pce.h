@@ -72,7 +72,7 @@
  * Exported functions to access hardware
  **/
 
-void hard_init(void);
+int hard_init(void);
 void hard_term(void);
 
 void IO_write(UInt16 A, UChar V);

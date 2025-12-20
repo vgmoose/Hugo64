@@ -2226,6 +2226,11 @@ SInt32 CartLoadBuffer(UChar *rom_buffer, size_t rom_size) {
     ROM = rom_buffer;
   } else {
     ROM = malloc(rom_size & ~0x1FFF);
+    if (!ROM) {
+      N64_ERROR("Failed to allocate memory for ROM (size %d)",
+                (int)(rom_size & ~0x1FFF));
+      return -1;
+    }
     memcpy(ROM, rom_buffer + (rom_size & 0x1FFF), rom_size & ~0x1FFF);
     free(rom_buffer);
   }
@@ -2571,7 +2576,9 @@ int InitPCE() {
   // Set the interruption period
   IPeriod = BaseClock / (scanlines_per_frame * 60);
 
-  hard_init();
+  if (hard_init() != 0) {
+    return -1;
+  }
 
   pce_build_romlist();
 

@@ -26,6 +26,19 @@ index 70815886..e03991a3 100644
  } cart_load_emu_type_t;
  
  /**
+diff --git a/src/menu/ui_components/file_info.c b/src/menu/ui_components/file_info.c
+index a586fa28..9909ec78 100644
+--- a/src/menu/ui_components/file_info.c
++++ b/src/menu/ui_components/file_info.c
+@@ -21,7 +21,7 @@ static const char *image_extensions[] = { "png", "jpg", "gif", NULL };
+ static const char *music_extensions[] = { "mp3", "wav", "ogg", "wma", "flac", NULL };
+ static const char *controller_pak_extensions[] = { "mpk", "pak", NULL };
+ static const char *controller_pak_note_extensions[] = { "mpkn", "paknote", NULL };
+-static const char *emulator_extensions[] = { "nes", "smc", "gb", "gbc", "sms", "gg", "chf", NULL };
++static const char *emulator_extensions[] = { "nes", "smc", "gb", "gbc", "sms", "gg", "chf", "pce", NULL };
+ static const char *cheat_extensions[] = {"cht", "cheats", "datel", "gameshark", NULL};
+ 
+ /**
 diff --git a/src/menu/views/load_emulator.c b/src/menu/views/load_emulator.c
 index 4a1861da..0558aee0 100644
 --- a/src/menu/views/load_emulator.c

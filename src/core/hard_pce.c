@@ -144,7 +144,7 @@ UChar (*read_memory_function)(UInt16) = read_memory_simple;
  * Initialize the hardware
  **/
 
-void hard_init(void) {
+int hard_init(void) {
 
   if (trap_ram_read) {
     free(trap_ram_read);
@@ -161,12 +161,44 @@ void hard_init(void) {
     fprintf(stderr, "Couldn't allocate trap_ram* (%s:%d)", __FILE__, __LINE__);
 
   if (hard_pce) {
-    free(hard_pce);
-    hard_pce = 0;
+    hard_term();
   }
   hard_pce = (struct_hard_pce *)malloc(sizeof(struct_hard_pce));
+  if (!hard_pce) {
+    fprintf(stderr, "FATAL: Could not allocate hard_pce struct! (%d bytes)\n",
+            (int)sizeof(struct_hard_pce));
+#ifdef N64
+    N64_ERROR("FAILED TO ALLOCATE EMULATOR CORE (Out of Memory)");
+#endif
+    return -1;
+  }
 
   memset(hard_pce, 0, sizeof(struct_hard_pce));
+
+#if !defined(N64) || N64_ENABLE_CDROM
+  /* Only allocate these if CD is enabled or not on N64 */
+  hard_pce->cd_extra_mem = (UChar *)malloc(0x10000);
+  hard_pce->cd_extra_super_mem = (UChar *)malloc(0x30000);
+  hard_pce->ac_extra_mem = (UChar *)malloc(0x200000);
+
+  if (!hard_pce->cd_extra_mem || !hard_pce->cd_extra_super_mem ||
+      !hard_pce->ac_extra_mem) {
+    if (hard_pce->cd_extra_mem)
+      free(hard_pce->cd_extra_mem);
+    if (hard_pce->cd_extra_super_mem)
+      free(hard_pce->cd_extra_super_mem);
+    if (hard_pce->ac_extra_mem)
+      free(hard_pce->ac_extra_mem);
+    free(hard_pce);
+    hard_pce = NULL;
+    return -1;
+  }
+#else
+  /* On N64 with CD disabled, keep these NULL to save memory. */
+  hard_pce->cd_extra_mem = NULL;
+  hard_pce->cd_extra_super_mem = NULL;
+  hard_pce->ac_extra_mem = NULL;
+#endif
 
   RAM = hard_pce->RAM;
   PCM = hard_pce->PCM;
@@ -213,6 +245,8 @@ void hard_init(void) {
     read_memory_function = read_memory_simple;
     write_memory_function = write_memory_simple;
   }
+
+  return 0;
 }
 
 void hard_pce_save() {
@@ -243,8 +277,15 @@ void hard_pce_restore() {
  *  Terminate the hardware
  **/
 void hard_term(void) {
-  if (hard_pce)
+  if (hard_pce) {
+    if (hard_pce->cd_extra_mem)
+      free(hard_pce->cd_extra_mem);
+    if (hard_pce->cd_extra_super_mem)
+      free(hard_pce->cd_extra_super_mem);
+    if (hard_pce->ac_extra_mem)
+      free(hard_pce->ac_extra_mem);
     free(hard_pce);
+  }
   hard_pce = 0;
   if (trap_ram_read)
     free(trap_ram_read);

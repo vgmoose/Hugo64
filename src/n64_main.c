@@ -273,7 +273,7 @@ static int n64_load_plugin_rom(void) {
   size_t size = 4 * 1024 * 1024;
   uint8_t *buf = malloc(size);
   if (!buf) {
-    N64_ERROR("Failed to allocate memory for plugin ROM copy");
+    N64_ERROR("Failed to allocate 4MB for flashcart ROM buffer!");
     return -1;
   }
 
