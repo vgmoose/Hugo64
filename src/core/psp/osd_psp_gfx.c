@@ -37,7 +37,7 @@ int osd_gfx_init_normal_mode();
 void osd_gfx_put_image_normal();
 void osd_gfx_shut_normal_mode();
 
-UInt16 osd_pal[256];
+UInt16 osd_pal[512];
 
 /*****************************************************************************
 
@@ -110,7 +110,7 @@ void osd_gfx_shut_normal_mode(void) {}
     Return:
 
 *****************************************************************************/
-void osd_gfx_set_color(UChar index, UChar r, UChar g, UChar b) {
+void osd_gfx_set_color(UInt16 index, UChar r, UChar g, UChar b) {
   r <<= 2;
   g <<= 2;
   b <<= 2;

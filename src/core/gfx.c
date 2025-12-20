@@ -367,8 +367,13 @@ UChar Loop6502() {
        * NOTE: If RDP rendering is active, we bypass this because
        * RDP clears the screen and we don't use this buffer!
        */
+#ifdef N64
       extern int osd_n64_rdp_is_active(void);
-      if (osd_gfx_buffer && !osd_n64_rdp_is_active()) {
+      int skip_clear = osd_n64_rdp_is_active();
+#else
+      int skip_clear = 0;
+#endif
+      if (osd_gfx_buffer && !skip_clear) {
         UInt16 clear_col = osd_pal[0];
         int active_width = io.screen_w > 0 ? io.screen_w : 256;
         int active_height = io.screen_h > 0 ? io.screen_h : 224;

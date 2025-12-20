@@ -19,7 +19,7 @@ extern UInt16 *osd_gfx_buffer;
 extern SDL_Surface *screen;
 
 // Palette (RGB565 format for 16-bit display)
-UInt16 osd_pal[256];
+UInt16 osd_pal[512];
 
 // Graphics driver list (required by core)
 osd_gfx_driver osd_gfx_driver_list[3] = {
@@ -121,7 +121,7 @@ void osd_gfx_put_image_normal(void) {
 void osd_gfx_put_image(void) { osd_gfx_put_image_normal(); }
 
 // Set palette color
-void osd_gfx_set_color(UChar index, UChar r, UChar g, UChar b) {
+void osd_gfx_set_color(UInt16 index, UChar r, UChar g, UChar b) {
   // Input r, g, b are 6-bit (0-63) from canonical Hugo core (SetPalette).
   // Scale them for RGB565:
   // Red: 6 bits -> 5 bits

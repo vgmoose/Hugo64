@@ -51,7 +51,7 @@ jobs:
     - uses: actions/checkout@v4
     - name: Build N64FlashcartMenu
       run: |
-        git clone https://github.com/Polprzewodnikowy/N64FlashcartMenu.git
+        git clone --recursive https://github.com/Polprzewodnikowy/N64FlashcartMenu.git
         cd N64FlashcartMenu/libdragon
         ./build.sh
         cd ..

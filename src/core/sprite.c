@@ -187,6 +187,7 @@ void RefreshLine(int Y1, int Y2) {
   if (!BGONSwitch)
     return; // Only check BGONSwitch, ignore ScreenON
 
+#ifdef N64
   /* N64: Hardware-accelerated tile rendering */
   extern int osd_n64_rdp_is_active(void);
   if (osd_n64_rdp_is_active()) {
@@ -194,6 +195,7 @@ void RefreshLine(int Y1, int Y2) {
     RefreshLine_RDPQ(Y1, Y2);
     return;
   }
+#endif
 
   Y2++;
   PP = osd_gfx_buffer + XBUF_WIDTH * Y1;
@@ -744,6 +746,7 @@ draw fg or bg sprites) Return: absolutly nothing
 *****************************************************************************/
 
 void RefreshSpriteExact(int Y1, int Y2, UChar bg) {
+#ifdef N64
   /* N64: Hardware-accelerated sprite rendering */
   extern int osd_n64_rdp_is_active(void);
   if (osd_n64_rdp_is_active()) {
@@ -751,6 +754,7 @@ void RefreshSpriteExact(int Y1, int Y2, UChar bg) {
     RefreshSprite_RDPQ(Y1, Y2, (int)bg);
     return;
   }
+#endif
 
   int n;
   SPR *spr;
