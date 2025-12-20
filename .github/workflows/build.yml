@@ -32,7 +32,12 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     - name: Build N64 version
-      run: make -f Makefile.n64
+      run: |
+        git clone https://github.com/dragonminded/libdragon.git
+        cd libdragon
+        ./build.sh
+        cd ..
+        make -f Makefile.n64
     - name: Upload N64 build
       uses: actions/upload-artifact@v4
       with:

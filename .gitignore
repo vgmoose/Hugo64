@@ -30,7 +30,7 @@ zlib/
 
 # Local configuration
 hugo/
-filesystem/
+filesystem/*.pce
 test_roms/
 
 build.sh
