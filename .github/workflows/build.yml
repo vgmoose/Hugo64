@@ -28,7 +28,7 @@ jobs:
 
   build-n64:
     runs-on: ubuntu-latest
-    container: dragonminded/libdragon:latest
+    container: ghcr.io/dragonminded/libdragon:latest
     steps:
     - uses: actions/checkout@v4
     - name: Build N64 version
