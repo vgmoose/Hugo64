@@ -60,12 +60,12 @@ int osd_n64_rdp_init(void) {
    */
   rdp_tiles_surf = surface_make(VRAM2, FMT_CI4, 8, 2048 * 8, 4);
 
-  /* 3. Create surface for the linearized PCE Sprites (VRAMS) */
-  /* PCE has 512 sprites of 16x16 pixels at 4bpp (CI4).
-   * We treat it as one tall surface: 16 pixels wide, 512*16 pixels tall.
-   * Stride is 8 bytes (16 pixels * 0.5 bytes per pixel).
+  /* 3. Create surface for the linearized PCE Sprites (VRAMS) with 4 flips */
+  /* PCE has 512 blocks of 16x16 pixels at 4bpp (CI4).
+   * 4-way caching adds FlipX, FlipY, FlipXY versions for each block.
+   * Total height: 512 * 4 * 16 = 32768 pixels tall.
    */
-  rdp_sprites_surf = surface_make(VRAMS, FMT_CI4, 16, 512 * 16, 8);
+  rdp_sprites_surf = surface_make(VRAMS, FMT_CI4, 16, 512 * 4 * 16, 8);
 
   rdp_initialized = 1;
   return 1;
@@ -75,6 +75,12 @@ int osd_n64_rdp_init(void) {
  * Shutdown RDP rendering
  */
 void osd_n64_rdp_shutdown(void) { rdp_initialized = 0; }
+
+/* Current TMEM page state */
+static int current_tile_page = -1;
+static int current_tile_pal = -1;
+static int current_sprite_page = -1;
+static int current_sprite_pal = -1;
 
 void RefreshLine_RDPQ(int Y1, int Y2) {
   if (!rdp_initialized)
@@ -107,9 +113,6 @@ void RefreshLine_RDPQ(int Y1, int Y2) {
 
   Y2++; /* Exclusive to inclusive range for the loop */
 
-  int last_no = -1;
-  int last_pal = -1;
-
   for (int Line = Y1; Line < Y2;) {
     int line_y = ty & (io.bg_h - 1);
     UInt16 *p_vram_line = ((UInt16 *)VRAM) + (line_y * io.bg_w);
@@ -128,7 +131,11 @@ void RefreshLine_RDPQ(int Y1, int Y2) {
       int pal_idx = (no_raw >> 12) & 0xF;
       int no = no_raw & 0x7FF;
 
-      /* Linearize tile if modified */
+      /* Lower page size to 32 tiles to fit in TMEM with TLUT (8x256 surface) */
+      int page = no / 32;
+      int tile_in_page = no % 32;
+
+      /* Check if tile data changed in VRAM and needs re-linearization */
       int tile_idx = no >> 3;
       int mask = 1 << (no & 0x7);
       if (vchange[tile_idx] & mask) {
@@ -136,23 +143,31 @@ void RefreshLine_RDPQ(int Y1, int Y2) {
         plane2pixel(no);
         vchange[tile_idx] &= ~mask;
         data_cache_hit_writeback(VRAM2 + (no * 32), 32);
-        /* Force re-upload if tile data changed */
-        last_no = -1;
+        /* Force re-upload of page if ANY tile in it changed */
+        if (page == current_tile_page)
+          current_tile_page = -1;
       }
 
-      /* Upload tile if different from previous */
-      if (no != last_no || pal_idx != last_pal) {
-        surface_t tile_surf = surface_make(VRAM2 + (no * 32), FMT_CI4, 8, 8, 4);
-        rdpq_tex_upload(TILE0, &tile_surf,
+      /* Upload page if needed */
+      if (page != current_tile_page || pal_idx != current_tile_pal) {
+        /* Surface is 8 wide, 32*8=256 tall */
+        surface_t page_surf =
+            surface_make(VRAM2 + (page * 32 * 32), FMT_CI4, 8, 32 * 8, 4);
+        rdpq_tex_upload(TILE0, &page_surf,
                         &(rdpq_texparms_t){.palette = pal_idx});
-        last_no = no;
-        last_pal = pal_idx;
+        current_tile_page = page;
+        current_tile_pal = pal_idx;
+
+        /* Cross-invalidate sprite cache due to potentially(?) clobbered
+         * TILE0/TMEM */
+        current_sprite_page = -1;
       }
 
       int dest_x = off_x + (X1 * 8) - scroll_x_fine;
       int dest_y = off_y + Line;
+      /* Draw using UV offset into the page (8 pixels per tile height) */
       rdpq_texture_rectangle(TILE0, dest_x, dest_y, dest_x + 8, dest_y + h, 0,
-                             scroll_y_fine);
+                             (tile_in_page * 8) + scroll_y_fine);
     }
 
     Line += h;
@@ -187,9 +202,6 @@ void RefreshSprite_RDPQ(int Y1, int Y2, int bg) {
   int off_x = (N64_SCREEN_WIDTH - io.screen_w) / 2;
   int off_y = (N64_SCREEN_HEIGHT - 224) / 2;
 
-  int last_block = -1;
-  int last_pal = -1;
-
   for (int n = 63; n >= 0; n--) {
     SPR *spr = &spr_buf[n];
     int x, y, no, atr;
@@ -222,21 +234,29 @@ void RefreshSprite_RDPQ(int Y1, int Y2, int bg) {
     int pal_idx = atr & 15;
     bool flip_x = (atr >> 11) & 1;
     bool flip_y = (atr >> 15) & 1;
+    int flip_idx = (flip_y << 1) | flip_x;
 
     for (int gy = 0; gy <= cgy; gy++) {
       for (int gx = 0; gx <= cgx; gx++) {
         int block_no = no + (gy * 2) + gx;
 
         /* Linearize block if modified */
-        int s_idx = block_no >> 3;
-        int mask = 1 << (block_no & 7);
-        if (vchanges[s_idx] & mask) {
+        if (vchanges[block_no] & (1 << flip_idx)) {
           extern void sp2pixel(int no);
           sp2pixel(block_no);
-          vchanges[s_idx] &= ~mask;
-          data_cache_hit_writeback(VRAMS + (block_no * 128), 128);
+          /* Correctly mark this specific flip as clean */
+          vchanges[block_no] &= ~(1 << flip_idx);
+
+          /* Write back all 4 orientations of the block (512 bytes) */
+          data_cache_hit_writeback(VRAMS + (block_no * 512), 512);
+
+          /* Force re-upload if we just modified the CURRENT active sprite cache
+           * orientation */
+          if (block_no == (current_sprite_page >> 2))
+            current_sprite_page = -1;
         }
 
+        /* Architectural block swapping for multi-tile sprites */
         int bx = flip_x ? (cgx - gx) : gx;
         int by = flip_y ? (cgy - gy) : gy;
         int dest_x = off_x + x + bx * 16;
@@ -256,30 +276,28 @@ void RefreshSprite_RDPQ(int Y1, int Y2, int bg) {
         if (bh <= 0)
           continue;
 
-        /* Skip upload if same as previous */
-        if (block_no != last_block || pal_idx != last_pal) {
-          surface_t block_surf =
-              surface_make(VRAMS + (block_no * 128), FMT_CI4, 16, 16, 8);
+        /* Upload specific flipped orientation page if needed */
+        /* Track both block_no AND flip_idx to prevent orientation mismatch */
+        uint32_t sprite_id = (block_no << 2) | flip_idx;
+        if (sprite_id != (uint32_t)current_sprite_page ||
+            pal_idx != current_sprite_pal) {
+          /* Surface is 16 wide, 16 tall */
+          surface_t block_surf = surface_make(
+              VRAMS + (block_no * 512) + (flip_idx * 128), FMT_CI4, 16, 16, 8);
           rdpq_tex_upload(TILE0, &block_surf,
                           &(rdpq_texparms_t){.palette = pal_idx});
-          last_block = block_no;
-          last_pal = pal_idx;
+          current_sprite_page = sprite_id;
+          current_sprite_pal = pal_idx;
+
+          /* Cross-invalidate tile cache due to potentially(?) clobbered
+           * TILE0/TMEM
+           */
+          current_tile_page = -1;
         }
 
-        int t_start = flip_y ? (16 - t0 - bh) : t0;
+        /* Draw using standard 1.0 scaling (no more swapping needed!) */
         int x0 = dest_x, y0 = dest_y, x1 = dest_x + 16, y1 = dest_y + bh;
-        if (flip_x) {
-          int tmp = x0;
-          x0 = x1;
-          x1 = tmp;
-        }
-        if (flip_y) {
-          int tmp = y0;
-          y0 = y1;
-          y1 = tmp;
-        }
-
-        rdpq_texture_rectangle(TILE0, x0, y0, x1, y1, 0, t_start);
+        rdpq_texture_rectangle(TILE0, x0, y0, x1, y1, 0, (float)t0);
       }
     }
   }
@@ -292,8 +310,12 @@ void osd_n64_render_frame_rdp(display_context_t disp) {
   if (!rdp_initialized || !disp)
     return;
 
-  /* Reset palette tracking for each frame */
+  /* Reset palette and page tracking for each frame */
   palettes_in_tmem = -1;
+  current_tile_page = -1;
+  current_tile_pal = -1;
+  current_sprite_page = -1;
+  current_sprite_pal = -1;
 }
 
 /*

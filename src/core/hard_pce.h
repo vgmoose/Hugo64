@@ -82,9 +82,38 @@ void bank_set(UChar P, UChar V);
 extern void (*write_memory_function)(UInt16, UChar);
 extern UChar (*read_memory_function)(UInt16);
 
-#define Wr6502(A, V) ((*write_memory_function)((A), (V)))
+#if defined(N64)
+/* N64: Inline memory access to avoid slow function pointers */
+extern UChar *PageR[8];
+extern UChar *PageW[8];
+extern UChar *IOAREA;
 
+#define Rd6502(A)                                                              \
+  ({                                                                           \
+    UInt16 _A = (A);                                                           \
+    UChar *_ptr = PageR[_A >> 13];                                             \
+    (_ptr != IOAREA) ? _ptr[_A & 0x1FFF] : IO_read(_A);                        \
+  })
+
+#define Wr6502(A, V)                                                           \
+  do {                                                                         \
+    UInt16 _A = (A);                                                           \
+    UChar _V = (V);                                                            \
+    UChar *_ptr = PageW[_A >> 13];                                             \
+    if (_ptr != IOAREA)                                                        \
+      _ptr[_A & 0x1FFF] = _V;                                                  \
+    else                                                                       \
+      IO_write(_A, _V);                                                        \
+  } while (0)
+#else
+#define Wr6502(A, V) ((*write_memory_function)((A), (V)))
 #define Rd6502(A) ((*read_memory_function)(A))
+#endif
+
+/* Default NEXT macro for threading - N64 will override this */
+#ifndef NEXT
+#define NEXT goto lab_end
+#endif
 
 void dump_pce_cpu_environment();
 
@@ -220,6 +249,18 @@ extern SInt32 *p_external_control_cpu;
 
 // registers:
 
+#ifdef N64
+/* N64: High-performance register-based CPU state */
+register UInt16 reg_pc asm("s0");
+register UChar reg_a asm("s1");
+register UChar reg_x asm("s2");
+register UChar reg_y asm("s3");
+register UChar reg_s asm("s4");
+register UChar reg_p asm("s5");
+extern UInt32 *p_cycles;
+register UInt32 cycles_reg asm("s6");
+#define cycles cycles_reg
+#else
 #if defined(SHARED_MEMORY)
 
 #define reg_pc (*p_reg_pc)
@@ -250,6 +291,7 @@ extern UChar reg_s;
 #define cycles (*p_cycles)
 
 extern UInt32 *p_cycles;
+#endif
 // Number of pc engine cycles elapsed since the resetting of the emulated
 // console
 

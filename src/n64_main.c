@@ -34,6 +34,7 @@ extern int osd_gfx_init_normal_mode(void);
 static display_context_t disp = 0;
 static bool emulator_running = false;
 static bool rom_loaded = false;
+UChar *n64_page_ptr_cache[8]; /* Global page pointer cache for fast CPU fetch */
 
 /* Forward declarations */
 static int n64_init_system(void);
@@ -315,16 +316,27 @@ static inline UChar imm_operand(UInt16 addr) {
 }
 
 static inline UChar get_8bit_addr(UInt16 addr) {
+  /* Fast path: zero page, stack and user RAM (0x2000-0x3FFF) are always
+   * in the 8KB RAM buffer */
+  if (__builtin_expect((addr & 0xE000) == 0x2000, 1)) {
+    return RAM[addr & 0x1FFF];
+  }
   int memreg = addr >> 13;
   if (PageR[memreg] == IOAREA)
     return (IO_read(addr));
-  else if (__builtin_expect(memreg == n64_cached_page_idx, 1)) {
+  else if (__builtin_expect(memreg == n64_cached_page_idx, 0)) {
     return n64_cached_page_ptr[addr];
   }
   return PageR[memreg][addr];
 }
 
 static inline void put_8bit_addr(UInt16 addr, UChar byte) {
+  /* Fast path: zero page, stack and user RAM (0x2000-0x3FFF) are always
+   * in the 8KB RAM buffer */
+  if (__builtin_expect((addr & 0xE000) == 0x2000, 1)) {
+    RAM[addr & 0x1FFF] = byte;
+    return;
+  }
   register unsigned int memreg = addr >> 13;
   if (PageW[memreg] == IOAREA) {
     IO_write(addr, byte);
@@ -513,8 +525,10 @@ static void Int6502(UChar Type) {
 #endif
 }
 
-/* Import the instruction implementations */
+/* Include the instruction function implementations directly for inlining */
+#define static static inline __attribute__((always_inline))
 #include "core/h6280-func.c"
+#undef static
 
 static void n64_run_one_frame(void) {
   /* __label__ MUST be the very first thing in the function */
@@ -560,7 +574,7 @@ static void n64_run_one_frame(void) {
   UChar I;
   UChar codop;
   UInt16 CycleNew = 0;
-  static int V_HSYNC = 455; /* Cycles per scanline */
+  extern int V_HSYNC; /* Cycles per scanline, from h6280.c */
   int frame_complete = 0;
 
   /* scanline is a macro that expands to (*p_scanline), so we need p_scanline */
@@ -612,8 +626,25 @@ static void n64_run_one_frame(void) {
       &&lab_0xfc, &&lab_0xfd, &&lab_0xfe, &&lab_0xff};
 
   /* Jump to the beginning of the execution loop */
-  static UChar *cached_page_ptr = NULL;
-  static int cached_page_idx = -1;
+  register UChar *n64_code_ptr = n64_page_ptr_cache[reg_pc >> 13];
+  register int n64_code_idx = reg_pc >> 13;
+
+#undef NEXT
+#define NEXT                                                                   \
+  do {                                                                         \
+    if (__builtin_expect(cycles < V_HSYNC, 1)) {                               \
+      register int next_page = reg_pc >> 13;                                   \
+      if (__builtin_expect(next_page != n64_code_idx, 0)) {                    \
+        n64_code_ptr = n64_page_ptr_cache[next_page];                          \
+        n64_code_idx = next_page;                                              \
+      }                                                                        \
+      codop = n64_code_ptr[reg_pc];                                            \
+      goto *a_jump_table[codop];                                               \
+    } else {                                                                   \
+      goto lab_end;                                                            \
+    }                                                                          \
+  } while (0)
+
   goto lab_beg;
 
   {
@@ -637,8 +668,7 @@ static void n64_run_one_frame(void) {
       /* scanline wraps from 262 back to 0 when frame completes */
       if (scanline == 0 && !frame_complete) {
         frame_complete = 1;
-        cached_page_idx = -1; /* Reset cache for safety at frame boundaries */
-        return;               /* Exit after one frame */
+        return; /* Exit after one frame */
       }
     } else if (CycleNew - cyclecountold >= TimerPeriod) {
       cyclecountold = CycleNew;
@@ -649,21 +679,20 @@ static void n64_run_one_frame(void) {
     }
 
   lab_beg:
-    /* Fetch next instruction with page caching */
+    /* Fetch start instruction for this batch */
     {
-      int page_idx = reg_pc >> 13;
-      if (__builtin_expect(page_idx != n64_cached_page_idx, 0)) {
-        n64_cached_page_ptr = PageR[page_idx];
-        n64_cached_page_idx = page_idx;
+      if (__builtin_expect((reg_pc >> 13) != n64_code_idx, 0)) {
+        n64_code_idx = reg_pc >> 13;
+        n64_code_ptr = n64_page_ptr_cache[n64_code_idx];
       }
-      codop = n64_cached_page_ptr[reg_pc];
+      codop = n64_code_ptr[reg_pc];
     }
 
     /* Jump to instruction handler */
     goto *a_jump_table[codop];
 
 /* Include all the instruction implementations */
-/* This is the same as h6280-switch.c */
+/* This is the same as h6280-switch.c but now using the NEXT macro */
 #include "core/h6280-switch.c"
   }
 }
@@ -682,21 +711,24 @@ static void n64_main_loop(void) {
   ResetSound();
   osd_gfx_init_normal_mode();
 
+  /* Initialize page pointer cache from PageR for fast instruction fetch */
+  for (int i = 0; i < 8; i++) {
+    n64_page_ptr_cache[i] = PageR[i];
+  }
+
+  /* Force initial linearization of all tiles and sprites */
+  memset(vchange, 0xFF, sizeof(hard_pce->vchange));
+  memset(vchanges, 0xFF, sizeof(hard_pce->vchanges));
+
+  static uint64_t cpu_ticks_acc = 0;
+  static uint64_t gpu_ticks_acc = 0;
+
   while (emulator_running) {
+    frame_count++;
+    fps_frame_count++;
+
     /* Lock display and set up framebuffer BEFORE running emulator */
-    while (!(disp = display_lock()))
-      ;
-
-    /* NOTE: osd_gfx_buffer stays pointing to the PC Engine's internal buffer
-     * (allocated in osd_init_machine). We do NOT point it at the N64 display!
-     * The emulator renders to osd_gfx_buffer, then osd_gfx_put_image_normal()
-     * copies it to the N64 display. */
-
-    if (frame_count == 0) {
-      N64_LOG("First frame: disp=%p, osd_gfx_buffer=%p", disp, osd_gfx_buffer);
-      /* Clear screen on first frame */
-      graphics_fill_screen(disp, 0x0000); /* Black */
-    }
+    disp = display_get();
 
     /* Handle input */
     n64_handle_input();
@@ -722,14 +754,18 @@ static void n64_main_loop(void) {
       rdpq_set_mode_fill(fill_color);
       rdpq_fill_rectangle(0, 0, N64_SCREEN_WIDTH, N64_SCREEN_HEIGHT);
 
+      uint64_t t0 = get_ticks();
       /* Run emulator for ONE FRAME - it will now enqueue RDP commands */
       n64_run_one_frame();
+      uint64_t t1 = get_ticks();
+      cpu_ticks_acc += (t1 - t0);
 
       /* End RDP frame and show display */
       rdpq_detach_wait();
+      gpu_ticks_acc += (get_ticks() - t1);
     } else {
       /* Fallback for frame 0 or when RDP is not ready */
-      if (frame_count == 0) {
+      if (frame_count == 1 || frame_count == 0) {
         graphics_fill_screen(disp, 0x0000);
       }
       n64_run_one_frame();
@@ -739,21 +775,24 @@ static void n64_main_loop(void) {
     display_show(disp);
 
     /* FPS counter and measurement */
-    frame_count++;
-    fps_frame_count++;
     if (frame_count % 60 == 0) {
-      uint32_t current_time = get_ticks_ms();
+      uint64_t current_time = get_ticks_ms();
       if (last_fps_time > 0) {
-        uint32_t elapsed = current_time - last_fps_time;
-        float fps = (fps_frame_count * 1000.0f) / elapsed;
-        debugf("Frame %lu - FPS: %.2f (%.1f%% speed)\n", frame_count, fps,
-               (fps / 60.0f) * 100.0f);
+        float sec = (current_time - last_fps_time) / 1000.0f;
+        float fps = (float)fps_frame_count / sec;
+        float avg_cpu = (float)TICKS_TO_MS(cpu_ticks_acc) / 60.0f;
+        float avg_gpu = (float)TICKS_TO_MS(gpu_ticks_acc) / 60.0f;
+
+        debugf("Frame %lu - FPS: %.2f (%.1f%%) | CPU: %.2fms GPU: %.2fms\n",
+               (unsigned long)frame_count, fps, (fps / 60.0f) * 100.0f, avg_cpu,
+               avg_gpu);
       }
       last_fps_time = current_time;
       fps_frame_count = 0;
+      cpu_ticks_acc = 0;
+      gpu_ticks_acc = 0;
     }
   }
-
   N64_LOG("Exited main loop");
 }
 

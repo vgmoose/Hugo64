@@ -17,7 +17,7 @@ If successful, you should have a `hugo64.n64` file in the root directory. This c
 ## Performance
 HuCard ROMs are supported, but CD support is not yet implemented. Most games currently lag due likely due to inefficiencies in the N64 drawing logic, or the main emulation loop.
 
-The emulator currently runs at about ~25% of full speed in Galaga '90. I'm new to N64 development, so please feel free to build on this repo and add new features or improve performance!
+The emulator currently runs at about ~35% of full speed in Galaga '90. I'm new to N64 development, so please feel free to build on this repo and add new features or improve performance!
 
 ## Download
 There is no stable release yet, but you can download the latest WIP builds from this [nightly link](https://nightly.link/vgmoose/Hugo64/workflows/build/main).

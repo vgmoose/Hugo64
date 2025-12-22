@@ -138,6 +138,7 @@ int game_asked() { return ((CD_emulation == 1) || (strcmp(cart_name, ""))); }
 /*!
  * \return non zero if another game has to be launched
  */
+#ifndef N64
 int play_game(void) {
   cart_reload = 0;
 
@@ -167,8 +168,9 @@ int play_game(void) {
 
   TrashPCE();
 
-  return 0;
+  return 1;
 }
+#endif
 
 #if !defined(N64)
 int main_hugo(int argc, char **argv) {

@@ -1208,8 +1208,11 @@ void IO_write(UInt16 A, UChar V) {
 #else
         idx >>= 5;
         vchange[idx >> 3] |= (1 << (idx & 0x7));
-        idx >>= 2;
-        vchanges[idx >> 3] |= (1 << (idx & 0x7));
+        /* Sprite block index (128 bytes) */
+        int s_idx = idx >> 2;
+        if (s_idx < (VRAMSIZE / 128)) {
+          vchanges[s_idx] = 0x0F; /* Mark all 4 orientations stale */
+        }
 #endif
         io.VDC[MAWR].W += io.vdc_inc;
 
@@ -2904,6 +2907,7 @@ int InitPCE() {
   return 0;
 }
 
+#ifndef N64
 #ifndef KERNEL_DS
 int RunPCE(void) {
   if (!ResetPCE(&M))
@@ -2916,6 +2920,7 @@ int RunPCE(void) {
     exe_go();
   return 1;
 }
+#endif
 #endif
 
 void TrashPCE() {

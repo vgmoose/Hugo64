@@ -24,9 +24,12 @@ extern UChar *cd_extra_mem;
 extern UChar *cd_extra_super_mem;
 extern UChar *ac_extra_mem;
 
-/* Graphics buffers (defined here for N64) */
-UInt16 *osd_gfx_buffer = NULL; /* PC Engine framebuffer */
-UInt16 osd_pal[512];           /* Palette (declared as UInt16 in sys_gfx.h) */
+/* Graphics buffer - allocated in osd_init_machine */
+extern UInt16 *osd_gfx_buffer;
+
+/* Palette - defined in osd_n64_gfx.c */
+extern UInt16 osd_pal[512];
+/* Palette (declared as UInt16 in sys_gfx.h) */
 
 /* Sound update function pointers */
 void (*update_sound[4])() = {NULL, NULL, NULL, NULL};

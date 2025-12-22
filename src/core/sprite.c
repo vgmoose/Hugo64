@@ -87,7 +87,8 @@ void plane2pixel(int no) {
 #else
 static void plane2pixel(int no) {
 #endif
-  UChar *C = VRAM + (no << 5);
+  /* PCE VRAM is 64KB (32KW). Indices > 2047 must wrap for 8x8 tiles. */
+  UChar *C = VRAM + ((no & (VRAMSIZE / 32 - 1)) << 5);
   UChar *C2 = VRAM2 + (no << 5);
 
   for (int y = 0; y < 8; y++) {
@@ -130,36 +131,67 @@ void sp2pixel(int no) {
 #else
 static void sp2pixel(int no) {
 #endif
-  UChar *C = VRAM + (no << 7);
-  UChar *C2 = VRAMS + (no << 7);
+  /* PCE VRAM is 64KB (32KW). Indices > 511 must wrap for 16x16 blocks. */
+  int wrapped_no = no & (VRAMSIZE / 128 - 1);
+  UChar *C = VRAM + (wrapped_no << 7);
 
-  for (int y = 0; y < 16; y++) {
-    /* Each plane is 32 bytes (16x16 = 256 bits = 32 bytes) */
-    /* Rows are 2 bytes wide in each plane */
-    UChar *p0 = C + (y << 1);
-    UChar *p1 = p0 + 32;
-    UChar *p2 = p0 + 64;
-    UChar *p3 = p0 + 96;
+  /* Linearize all 4 flips into matching sub-blocks of this sprite index */
+  /* VRAMS layout: [Block N Normal][Block N FlipX][Block N FlipY][Block N
+   * FlipXY]
+   */
+  for (int flip = 0; flip < 4; flip++) {
+    int flip_x = flip & 1;
+    int flip_y = (flip >> 1) & 1;
+    UChar *C2 = VRAMS + (no * 512) + (flip * 128);
 
-    for (int x_byte = 0; x_byte < 2; x_byte++) {
-      /* N64: Swap source byte order to fix bisected sprites */
-      int src_x_byte = 1 - x_byte;
-      UChar b0 = p0[src_x_byte];
-      UChar b1 = p1[src_x_byte];
-      UChar b2 = p2[src_x_byte];
-      UChar b3 = p3[src_x_byte];
+    for (int y = 0; y < 16; y++) {
+      int src_y = flip_y ? (15 - y) : y;
+      UChar *row_base = C + (src_y << 1);
+      UChar *p0 = row_base;
+      UChar *p1 = row_base + 32;
+      UChar *p2 = row_base + 64;
+      UChar *p3 = row_base + 96;
 
-      for (int x = 0; x < 8; x += 2) {
-        int b_left = 7 - x;
-        int b_right = 6 - x;
+      for (int x_byte = 0; x_byte < 2; x_byte++) {
+        /* PCE rows are 2 bytes wide. x_byte 0 = pixels 0-7, x_byte 1 = pixels
+         * 8-15 */
+        int src_x_byte;
+        if (flip_x) {
+          /* FlipX: Target 0-7 (x_byte 0) needs Old 15-8 (src 0). */
+          src_x_byte = x_byte;
+        } else {
+          /* Normal: x_byte 0 -> src 1, x_byte 1 -> src 0 (N64 endian fix) */
+          src_x_byte = 1 - x_byte;
+        }
 
-        UChar left = ((b3 >> b_left) & 1) << 3 | ((b2 >> b_left) & 1) << 2 |
-                     ((b1 >> b_left) & 1) << 1 | ((b0 >> b_left) & 1);
+        UChar b0 = p0[src_x_byte];
+        UChar b1 = p1[src_x_byte];
+        UChar b2 = p2[src_x_byte];
+        UChar b3 = p3[src_x_byte];
 
-        UChar right = ((b3 >> b_right) & 1) << 3 | ((b2 >> b_right) & 1) << 2 |
-                      ((b1 >> b_right) & 1) << 1 | ((b0 >> b_right) & 1);
+        /* If FlipX, we also need to reverse the bits within each byte */
+        if (flip_x) {
+          static const UChar rev[16] = {0x0, 0x8, 0x4, 0xC, 0x2, 0xA, 0x6, 0xE,
+                                        0x1, 0x9, 0x5, 0xD, 0x3, 0xB, 0x7, 0xF};
+          b0 = (rev[b0 & 0xF] << 4) | rev[b0 >> 4];
+          b1 = (rev[b1 & 0xF] << 4) | rev[b1 >> 4];
+          b2 = (rev[b2 & 0xF] << 4) | rev[b2 >> 4];
+          b3 = (rev[b3 & 0xF] << 4) | rev[b3 >> 4];
+        }
 
-        C2[(y << 3) + (x_byte << 2) + (x >> 1)] = (left << 4) | right;
+        for (int x = 0; x < 8; x += 2) {
+          int b_left = 7 - x;
+          int b_right = 6 - x;
+
+          UChar left = ((b3 >> b_left) & 1) << 3 | ((b2 >> b_left) & 1) << 2 |
+                       ((b1 >> b_left) & 1) << 1 | ((b0 >> b_left) & 1);
+
+          UChar right = ((b3 >> b_right) & 1) << 3 |
+                        ((b2 >> b_right) & 1) << 2 |
+                        ((b1 >> b_right) & 1) << 1 | ((b0 >> b_right) & 1);
+
+          C2[(y << 3) + (x_byte << 2) + (x >> 1)] = (left << 4) | right;
+        }
       }
     }
   }

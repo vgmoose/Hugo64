@@ -98,12 +98,14 @@ UChar *p_reg_s;
 
 #else
 
+#ifndef N64
 UInt16 reg_pc;
 UChar reg_a;
 UChar reg_x;
 UChar reg_y;
 UChar reg_p;
 UChar reg_s;
+#endif
 
 #endif
 
@@ -687,6 +689,11 @@ void bank_set(UChar P, UChar V) {
     PageR[P] = ROMMapR[V] - P * 0x2000;
     PageW[P] = ROMMapW[V] - P * 0x2000;
   }
+#ifdef N64
+  /* Update N64-specific fast page pointer cache */
+  extern UChar *n64_page_ptr_cache[8];
+  n64_page_ptr_cache[P] = PageR[P];
+#endif
 }
 
 void write_memory_simple(UInt16 A, UChar V) {

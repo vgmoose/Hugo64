@@ -20,8 +20,9 @@
 
 /* PC Engine screen buffer (provided by core) - UInt16* as declared in sys_gfx.h
  */
-extern UInt16 *osd_gfx_buffer;
-extern UInt16 osd_pal[512]; /* Palette lookup table (RGB5551) */
+UInt16 *osd_gfx_buffer = NULL; /* PCE framebuffer */
+UInt16 osd_pal[512]
+    __attribute__((aligned(8))); /* Palette lookup table (RGB5551) */
 
 /* Current display context */
 static display_context_t current_disp = 0;

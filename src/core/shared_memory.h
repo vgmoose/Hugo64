@@ -140,9 +140,10 @@ typedef struct {
   UChar VRAM[VRAMSIZE];
 
   UChar VRAM2[VRAMSIZE];
-  UChar VRAMS[VRAMSIZE];
-  UChar vchange[VRAMSIZE / 32];
-  UChar vchanges[VRAMSIZE / 128];
+  UChar VRAMS[VRAMSIZE * 4];    /* 256KB for 512 blocks * 4 flips * 128 bytes */
+  UChar vchange[VRAMSIZE / 32]; /* 2048 tiles, 1 bit per tile */
+  UChar vchanges[VRAMSIZE /
+                 128]; /* 512 blocks, 1 byte per block for flip flags */
 
   UChar *cd_extra_mem;
   UChar *cd_extra_super_mem;

@@ -72,6 +72,19 @@ void WriteBuffer_44K(char *buf, int ch, unsigned dwSize) {
 
   if ((ch > 3) && (io.PSG[ch][7] & 0x80)) {
     UInt32 Np = (io.PSG[ch][7] & 0x1F);
+
+    if (!buf) {
+      /* Fast-forward noise generator */
+      for (int i = 0; i < dwSize; i++) {
+        k[ch] += 3000 + Np * 512;
+        if (k[ch] >= 44100) {
+          mseq(&rand_val[ch]);
+          k[ch] -= (k[ch] / 44100) * 44100;
+        }
+      }
+      return;
+    }
+
     vol = max((io.psg_volume >> 3) & 0x1E, (io.psg_volume << 1) & 0x1E) +
           (io.PSG[ch][4] & PSG_DDA_VOICE_VOLUME) +
           max((io.PSG[ch][5] >> 3) & 0x1E, (io.PSG[ch][5] << 1) & 0x1E);
@@ -85,8 +98,7 @@ void WriteBuffer_44K(char *buf, int ch, unsigned dwSize) {
         r[ch] = mseq(&rand_val[ch]);
         k[ch] -= (k[ch] / 44100) * 44100;
       }
-      if (buf)
-        *buf++ = (signed char)((r[ch] ? 10 * 702 : -10 * 702) * vol / 256 / 16);
+      *buf++ = (signed char)((r[ch] ? 10 * 702 : -10 * 702) * vol / 256 / 16);
       dwPos++;
     }
   } else if ((Tp = (io.PSG[ch][PSG_FREQ_LSB_REG] +
@@ -95,6 +107,15 @@ void WriteBuffer_44K(char *buf, int ch, unsigned dwSize) {
       memset(buf, 0, dwSize);
   } else {
     fixed_inc = ((UInt32)(3580000 / 44100) << 16) / Tp;
+
+    if (!buf) {
+      /* Fast-forward phase accumulator */
+      fixed_n[ch] += fixed_inc * dwSize;
+      fixed_n[ch] &= 0x1FFFFF;
+      io.PSG[ch][PSG_DATA_INDEX_REG] = fixed_n[ch] >> 16;
+      return;
+    }
+
     lbal = ((((io.PSG[ch][5] >> 4) * 1.1) *
              (io.PSG[ch][4] & PSG_DDA_VOICE_VOLUME)) +
             (((io.PSG[ch][5] & 0x0F) * 1.1) *
@@ -102,11 +123,9 @@ void WriteBuffer_44K(char *buf, int ch, unsigned dwSize) {
            2;
 
     while (dwPos < dwSize) {
-      if (buf) {
-        if ((sample = (io.wave[ch][io.PSG[ch][PSG_DATA_INDEX_REG]] - 16)) >= 0)
-          sample++;
-        *buf++ = (char)((SInt16)(sample * lbal) >> 6);
-      }
+      if ((sample = (io.wave[ch][io.PSG[ch][PSG_DATA_INDEX_REG]] - 16)) >= 0)
+        sample++;
+      *buf++ = (char)((SInt16)(sample * lbal) >> 6);
       dwPos++;
 
       fixed_n[ch] += fixed_inc;
